@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
+import { ChevronRight, MapPin, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { RichText } from "@/components/media/rich-text";
 import { Link } from "@/i18n/navigation";
@@ -134,20 +134,30 @@ export function NearbyEvents() {
 
   return (
     <section className="mt-4" aria-labelledby="nearby-events-heading">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="nearby-events-heading" className="font-display text-xl font-bold text-[#0B184D]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="nearby-events-heading" className="font-display text-lg font-bold whitespace-nowrap text-[#0B184D] sm:text-xl">
           {t("nearby")}
         </h2>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {ready ? (
-            <Link href={user ? "/events#new" : "/register"} className="rounded-full bg-[#0D8BFF] px-3 py-1.5 text-sm font-semibold text-white">
-              {t("create")}
+            <Link
+              href={user ? "/events#new" : "/register"}
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0D8BFF] px-3 text-[13px] font-semibold whitespace-nowrap text-white sm:h-9 sm:px-3.5 sm:text-sm"
+            >
+              <Plus className="size-4" aria-hidden />
+              {t("addShort")}
             </Link>
           ) : (
-            <SessionSpinner />
+            <span className="grid h-8 w-24 place-items-center sm:h-9">
+              <SessionSpinner />
+            </span>
           )}
-          <Link href="/events" className="text-sm font-semibold text-[#0D8BFF]">
-            {t("more")}
+          <Link
+            href="/events"
+            className="inline-flex h-8 items-center rounded-full border border-border bg-white pr-2 pl-3 text-[13px] font-semibold whitespace-nowrap text-[#0D8BFF] hover:border-[#0D8BFF] sm:h-9 sm:pl-3.5 sm:text-sm"
+          >
+            {t("seeAll")}
+            <ChevronRight className="size-4" aria-hidden />
           </Link>
         </div>
       </div>

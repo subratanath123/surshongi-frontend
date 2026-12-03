@@ -161,6 +161,8 @@
   "Events": {
     "nearby": "Nearby events",
     "more": "More events",
+    "addShort": "Add event",
+    "seeAll": "See all",
     "title": "Concerts and events",
     "create": "Add an event",
     "name": "Event name",
@@ -429,7 +431,6 @@
     "leadCut": "Cut a reference",
     "register": "Sign in with Google",
     "editProfile": "My Profile",
-    "createPostBtn": "Post Work / Offering",
     "actingAs": "Viewing as",
     "composerTitle": "New post",
     "composerPrompt": "Write a post",

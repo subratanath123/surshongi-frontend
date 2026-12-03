@@ -8,7 +8,6 @@ import {
   Loader2,
   MessageCircle,
   Pencil,
-  Plus,
   Trash2,
   UserCheck,
   UserPlus,
@@ -27,7 +26,6 @@ import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import { Button } from "@/components/ui/button";
-import { SessionSpinner } from "@/components/ui/session-spinner";
 import { pick, type Musician, type Role } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -672,48 +670,6 @@ export function HomeFeed() {
           {collective("postingAs")} {db.users.find((person) => person.id === actingAs)?.name}. {collective("noChat")}
         </p>
       ) : null}
-      {service ? null : (
-        <div className="flex flex-wrap justify-end gap-2">
-          {!hydrated ? (
-            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4" role="status">
-              <SessionSpinner className="size-4" />
-              <span className="h-2.5 w-24 animate-pulse rounded-full bg-[#e4e6eb]" />
-            </span>
-          ) : lookingOnly ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                className="rounded-full"
-                onClick={() => (composerOpen && postCategory === "collab" ? setComposerOpen(false) : focusComposer("collab"))}
-              >
-                <Plus className="size-4" />
-                {t("categories.collab")}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="rounded-full"
-                onClick={() => (composerOpen && postCategory === "gear" ? setComposerOpen(false) : focusComposer("gear"))}
-              >
-                <Plus className="size-4" />
-                {t("categories.gear")}
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              className="rounded-full"
-              onClick={() => (composerOpen ? setComposerOpen(false) : focusComposer())}
-            >
-              <Plus className="size-4" />
-              {t("createPostBtn")}
-            </Button>
-          )}
-        </div>
-      )}
-
       <div
         ref={bandsRef}
         className={`grid overflow-anchor-none transition-[grid-template-rows,opacity,transform] duration-500 ease-out ${
