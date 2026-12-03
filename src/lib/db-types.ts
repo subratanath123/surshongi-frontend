@@ -135,4 +135,16 @@ export type CommunityDatabase = {
   messages: ChatMessage[];
   orders: ServiceOrder[];
   reviews: OrderReview[];
+  /** Only the signed-in person's own notices. */
+  notifications?: AppNotice[];
+};
+
+export type AppNotice = {
+  id: string;
+  userId: string;
+  kind: "follow" | "love" | "inviteAccepted";
+  actorId: string;
+  targetId: string;
+  createdAt: string;
+  read: boolean;
 };

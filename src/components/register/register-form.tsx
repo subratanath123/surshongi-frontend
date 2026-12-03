@@ -1109,7 +1109,7 @@ function Field({
   );
 }
 
-function ChipInput({
+export function ChipInput({
   id,
   values,
   onChange,

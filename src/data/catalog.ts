@@ -15,6 +15,8 @@ export type Musician = {
   /** Set when this profile is a group or agency page owned by someone. */
   ownerId?: string;
   memberIds?: string[];
+  /** People asked to join who have not answered yet. */
+  invitedIds?: string[];
   name: string;
   nameBn: string;
   avatarUrl?: string;

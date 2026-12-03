@@ -15,6 +15,7 @@ import {
   Music,
   PackageCheck,
   Pencil,
+  Settings,
   Phone,
   Plus,
   ShieldCheck,
@@ -41,6 +42,7 @@ import { UserAvatar, VerifiedMark } from "@/components/profile/user-avatar";
 import { Button } from "@/components/ui/button";
 import { GroupRoster } from "@/components/groups/group-roster";
 import { accountKindOf, roleLabelKey } from "@/lib/account-kind";
+import { setActingAs } from "@/lib/acting-as";
 import { pick } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -60,6 +62,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const home = useTranslations("Home");
   const watch = useTranslations("Watch");
   const coverT = useTranslations("Cover");
+  const collective = useTranslations("Collective");
   const locale = useLocale();
   const router = useRouter();
   const { db, hydrated } = useCommunityStore();
@@ -73,6 +76,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const [addAudioUrl, setAddAudioUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [selfieOpen, setSelfieOpen] = useState(false);
   const [repositioningCover, setRepositioningCover] = useState(false);
   const [coverMenu, setCoverMenu] = useState<"closed" | "source" | "templates">("closed");
@@ -170,6 +174,11 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const yourRating = activeUserId ? (db.ratings[activeUserId]?.[profile.id] ?? 0) : 0;
 
   const isOwner = profile.id === activeUserId;
+  const managesGroup =
+    Boolean(profile.ownerId) &&
+    Boolean(activeUserId) &&
+    (profile.ownerId === activeUserId || (profile.memberIds ?? []).includes(activeUserId!));
+  const canManage = isOwner || managesGroup;
   const savedCoverPosY = profile.coverPositionY ?? 50;
   const effectiveCoverPosY = repositioningCover ? draftCoverPosY : savedCoverPosY;
 
@@ -251,7 +260,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   }
 
   async function saveCoverPosition() {
-    if (!isOwner) return;
+    if (!canManage) return;
     setSavingCoverPos(true);
     try {
       await mutateCommunity({
@@ -267,7 +276,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
 
   async function chooseDefaultCover(src: string) {
     setCoverMenu("closed");
-    if (!isOwner || src === profile?.coverUrl) return;
+    if (!canManage || src === profile?.coverUrl) return;
     setUploadingCover(true);
     try {
       await mutateCommunity({
@@ -284,7 +293,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
 
   async function handleCoverUpload(file: File | undefined) {
     setCoverMenu("closed");
-    if (!file || !isOwner) return;
+    if (!file || !canManage) return;
     setUploadingCover(true);
     try {
       const up = await uploadAudioFile(file);
@@ -297,6 +306,21 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
       setDraftCoverPosY(50);
     } finally {
       setUploadingCover(false);
+    }
+  }
+
+  async function handleAvatarUpload(file: File | undefined) {
+    if (!file || !managesGroup) return;
+    setUploadingAvatar(true);
+    try {
+      const up = await uploadAudioFile(file);
+      await mutateCommunity({
+        action: "updateProfilePhotos",
+        userId: profile!.id,
+        avatarUrl: up.url,
+      });
+    } finally {
+      setUploadingAvatar(false);
     }
   }
 
@@ -416,7 +440,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
               </div>
             ) : null}
 
-            {isOwner && !repositioningCover ? (
+            {canManage && !repositioningCover ? (
               <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-end gap-2">
                 {coverMenu === "source" ? (
                   <div className="flex w-full justify-end gap-2 sm:w-auto">
@@ -459,7 +483,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
             ) : null}
           </div>
 
-          {isOwner && coverMenu === "templates" ? (
+          {canManage && coverMenu === "templates" ? (
             <div className="border-b border-border px-5 py-4">
               <CoverPicker
                 genres={profile.genres}
@@ -495,6 +519,21 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                       <Camera className="size-4 text-primary" />
                       <span className="sr-only">{t("updateAvatar")}</span>
                     </button>
+                  ) : managesGroup ? (
+                    <label
+                      title={t("updateAvatar")}
+                      className="absolute right-0 bottom-0 grid size-9 cursor-pointer place-items-center rounded-full border border-border bg-white text-foreground shadow-md hover:border-primary"
+                    >
+                      {uploadingAvatar ? <Loader2 className="size-4 animate-spin text-primary" /> : <Camera className="size-4 text-primary" />}
+                      <span className="sr-only">{t("updateAvatar")}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={uploadingAvatar}
+                        onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
+                      />
+                    </label>
                   ) : null}
                 </div>
 
@@ -508,7 +547,6 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                     {profile.selfieVerified ? <VerifiedMark label={t("selfieVerified")} className="size-8" /> : null}
                   </h1>
                   <ProfileLinks profile={profile} isOwner={isOwner} />
-                  <GroupRoster profile={profile} />
                   {isOwner ? (
                     <div className="mt-3">
                       <button
@@ -526,7 +564,30 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                 </div>
               </div>
 
-              {profile.id !== activeUserId ? (
+              {managesGroup ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActingAs(profile.id);
+                      router.push("/#composer");
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0D8BFF] px-4 text-xs font-semibold text-white hover:bg-[#0B7AE0]"
+                  >
+                    <Pencil className="size-3.5" />
+                    {collective("writeAs", { name })}
+                  </button>
+                  {profile.ownerId === activeUserId ? (
+                    <Link
+                      href={`/groups/${profile.id}/edit`}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e4e6eb] px-4 text-xs font-semibold text-[#0B184D] hover:bg-[#d8dadf]"
+                    >
+                      <Settings className="size-3.5" />
+                      {collective("edit")}
+                    </Link>
+                  ) : null}
+                </div>
+              ) : profile.id !== activeUserId ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -628,6 +689,8 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
           </div>
         </div>
 
+        <GroupRoster profile={profile} />
+
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <div>
             <p className="text-xs text-muted-foreground">{watch("yourRating")}</p>
@@ -659,7 +722,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
               </h2>
               <p className="text-xs text-muted-foreground">{t("collectionSub")}</p>
             </div>
-            {isOwner ? (
+            {canManage ? (
               <Button
                 type="button"
                 size="sm"
@@ -673,7 +736,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
             ) : null}
           </div>
 
-          {isOwner && showAddForm ? (
+          {canManage && showAddForm ? (
             <form
               onSubmit={(e) => void handleAddShowcase(e)}
               className="mt-4 rounded-xl border border-primary/40 bg-card p-5"
@@ -838,7 +901,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
             <div className="mt-3 space-y-3">
               {musicianPosts.map((post) => {
                 const loved = activeUserId ? post.lovedBy.includes(activeUserId) : false;
-                const isEditingThis = isOwner && editingPostId === post.id;
+                const isEditingThis = canManage && editingPostId === post.id;
                 return (
                   <div
                     key={post.id}
@@ -852,7 +915,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                       </span>
                       <div className="flex items-center gap-2">
                         {post.priceBdt ? <span>৳{formatNumber(post.priceBdt, locale)}</span> : null}
-                        {isOwner ? (
+                        {canManage ? (
                           <button
                             type="button"
                             onClick={() => {

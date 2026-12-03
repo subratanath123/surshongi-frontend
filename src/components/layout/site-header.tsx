@@ -7,6 +7,7 @@ import { HeaderSearch } from "@/components/layout/header-search";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GroupMenu } from "@/components/groups/group-menu";
 import { MessageAlerts } from "@/components/pwa/message-alerts";
+import { RequestsButton } from "@/components/layout/header-inbox";
 import { Link, usePathname } from "@/i18n/navigation";
 import { isAdminEmail } from "@/lib/admin";
 import { SessionSpinner } from "@/components/ui/session-spinner";
@@ -59,6 +60,7 @@ export function SiteHeader() {
         </Suspense>
 
         <nav className="ml-auto flex shrink-0 items-center gap-1 sm:order-3 sm:ml-0" aria-label={t("brand")}>
+          <RequestsButton />
           <MessageAlerts />
           <div className="relative z-50">
             <button
