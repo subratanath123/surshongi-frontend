@@ -4,7 +4,7 @@ import { RegisterForm } from "@/components/register/register-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Register");
-  return { title: t("title") };
+  return { title: t("pageTitle") };
 }
 
 export default function RegisterPage() {

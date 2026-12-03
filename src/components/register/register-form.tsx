@@ -69,8 +69,14 @@ export function RegisterForm() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8 pb-28 sm:px-5">
-      <h1 className="font-display text-3xl sm:text-4xl">{t("title")}</h1>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("lead")}</p>
+      {!hydrated ? (
+        <div className="h-10 w-64 animate-pulse rounded-lg bg-muted" />
+      ) : (
+        <>
+          <h1 className="font-display text-3xl sm:text-4xl">{currentUser ? t("editTitle") : t("title")}</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{currentUser ? t("editLead") : t("lead")}</p>
+        </>
+      )}
 
       <section className="mt-6 rounded-xl border border-border bg-muted p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -85,7 +91,7 @@ export function RegisterForm() {
               {currentUser ? <Check className="size-4" /> : "1"}
             </span>
             <div>
-              <h2 className="text-sm font-semibold">{t("googleStepTitle")}</h2>
+              <h2 className="text-sm font-semibold">{currentUser ? t("googleSignedTitle") : t("googleStepTitle")}</h2>
               <p className="text-xs text-muted-foreground">
                 {currentUser
                   ? `${t("signedInAs")} ${currentUser.email ?? currentUser.name}`

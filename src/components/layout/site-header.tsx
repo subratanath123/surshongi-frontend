@@ -2,12 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { CircleHelp, ClipboardList, LayoutGrid, LogOut, Scissors, UserRound, X } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { HeaderSearch } from "@/components/layout/header-search";
 import { LanguageToggle } from "@/components/layout/language-toggle";
 import { GroupMenu } from "@/components/groups/group-menu";
 import { MessageAlerts } from "@/components/pwa/message-alerts";
-import { pick } from "@/data/catalog";
 import { Link, usePathname } from "@/i18n/navigation";
 import { isAdminEmail } from "@/lib/admin";
 import { SessionSpinner } from "@/components/ui/session-spinner";
@@ -15,7 +14,6 @@ import { setSessionUser, useCurrentUser, useSessionReady } from "@/lib/community
 
 export function SiteHeader() {
   const t = useTranslations("Nav");
-  const locale = useLocale();
   const pathname = usePathname();
   const user = useCurrentUser();
   const ready = useSessionReady();
@@ -39,7 +37,6 @@ export function SiteHeader() {
     setMenuOpen(false);
   }
 
-  const name = user ? pick(locale, user.nameBn, user.name) : "";
   const admin = user ? isAdminEmail(user.email) : false;
 
   return (
@@ -98,14 +95,9 @@ export function SiteHeader() {
                   <span className="h-3 w-28 animate-pulse rounded-full bg-[#e4e6eb]" />
                 </div>
               ) : user ? (
-                <Link href={`/u/${user.id}`} onClick={closeMenu} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f0f2f5]">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0B184D] text-sm font-bold text-white">
-                    {name.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold text-[#0B184D]">{name}</span>
-                  </span>
-                </Link>
+                <div className="mb-1 border-b border-border pb-1">
+                  <GroupMenu onDone={closeMenu} />
+                </div>
               ) : (
                 <Link href="/register" onClick={closeMenu} className="flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f0f2f5]">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#E7F3FF] text-[#0D8BFF]">
@@ -188,7 +180,6 @@ export function SiteHeader() {
                   </button>
                 </>
               ) : null}
-              <GroupMenu onDone={closeMenu} />
               <div className="mx-2 mt-1 flex items-center justify-between border-t border-border py-3">
                 <span className="text-sm font-semibold text-[#0B184D]">{t("language")}</span>
                 <LanguageToggle />

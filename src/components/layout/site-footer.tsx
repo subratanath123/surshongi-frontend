@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { FooterAccountLink } from "./footer-account-link";
 
 export function SiteFooter() {
   const t = useTranslations("Footer");
@@ -19,9 +20,7 @@ export function SiteFooter() {
             <Link href="/how" className="text-white/70 hover:text-white">
               {nav("how")}
             </Link>
-            <Link href="/register" className="text-white/70 hover:text-white">
-              {nav("register")}
-            </Link>
+            <FooterAccountLink />
             <Link href="/find" className="text-white/70 hover:text-white">
               {nav("find")}
             </Link>
