@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { EventMap } from "@/components/events/event-map";
-import { EventCards } from "@/components/events/nearby-events";
+import { EventPosts } from "@/components/events/nearby-events";
+import { RichTextField } from "@/components/media/rich-text";
+import { CoverPicker } from "@/components/profile/cover-picker";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { useActingAs } from "@/lib/acting-as";
 import { apiUrl } from "@/lib/api-base";
-import { accountKindOf } from "@/lib/account-kind";
-import { mutateCommunity, useCommunityStore, useCurrentUser } from "@/lib/community-store";
+import { mutateCommunity, uploadAudioFile, useCommunityStore, useCurrentUser } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
 
 export function EventsScreen() {
@@ -28,8 +29,11 @@ export function EventsScreen() {
   const [placeName, setPlaceName] = useState("");
   const [when, setWhen] = useState("");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [cover, setCover] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -67,6 +71,39 @@ export function EventsScreen() {
     (person) => person.ownerId === user?.id || (user && person.memberIds?.includes(user.id)),
   );
 
+  async function storeCover(file: File) {
+    setUploading(true);
+    setError("");
+    try {
+      const saved = await uploadAudioFile(file);
+      if (saved.kind && saved.kind !== "image") throw new Error(t("uploadFailed"));
+      setCover(saved.url);
+    } catch (ex) {
+      setError(ex instanceof Error && ex.message && ex.message !== "Upload failed" ? ex.message : t("uploadFailed"));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function storePhotos(files: File[]) {
+    setUploading(true);
+    setError("");
+    try {
+      const room = 6 - photos.length;
+      const next: string[] = [];
+      for (const file of files.slice(0, room)) {
+        const saved = await uploadAudioFile(file);
+        if (saved.kind && saved.kind !== "image") throw new Error(t("uploadFailed"));
+        next.push(saved.url);
+      }
+      setPhotos((current) => [...current, ...next].slice(0, 6));
+    } catch (ex) {
+      setError(ex instanceof Error && ex.message && ex.message !== "Upload failed" ? ex.message : t("uploadFailed"));
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function publish(event: FormEvent) {
     event.preventDefault();
     if (!user) return;
@@ -83,6 +120,8 @@ export function EventsScreen() {
         title: title.trim(),
         text: text.trim(),
         placeName: placeName.trim(),
+        coverUrl: cover || undefined,
+        imageUrls: photos,
         lat: pin.lat,
         lng: pin.lng,
         startsAt: new Date(when).toISOString(),
@@ -92,6 +131,8 @@ export function EventsScreen() {
       setText("");
       setPlaceName("");
       setWhen("");
+      setCover("");
+      setPhotos([]);
       setCursor(null);
       setPrevious([]);
       setReload((value) => value + 1);
@@ -110,6 +151,101 @@ export function EventsScreen() {
           SurShongi
         </Link>
       </div>
+      {user ? (
+        <form id="new" onSubmit={(event) => void publish(event)} className="mt-4 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-bold text-[#0B184D]">{t("create")}</h2>
+          <p className="text-sm text-muted-foreground">{t("who", { name: actingAs ? hosts.find((host) => host.id === actingAs)?.name ?? user.name : user.name })}</p>
+          <div className="relative h-40 overflow-hidden rounded-xl bg-[#0B184D]">
+            {cover ? <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/30 to-transparent" />
+            <p className="absolute inset-x-0 bottom-0 px-4 py-3 text-lg font-bold text-white">{title.trim() || t("name")}</p>
+          </div>
+          <label className="block text-xs font-semibold text-[#0B184D]">
+            {t("cover")}
+            <span className="mt-0.5 block font-normal text-muted-foreground">{t("coverHint")}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="mt-2 block w-full text-sm font-normal"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void storeCover(file);
+              }}
+            />
+          </label>
+          <CoverPicker genres={[]} selected={cover} disabled={uploading} onSelect={setCover} />
+          <input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("name")} className="h-11 w-full rounded-lg border border-border px-3 text-sm" />
+          <RichTextField value={text} onChange={setText} rows={5} placeholder={t("about")} />
+          <div>
+            <p className="text-xs font-semibold text-[#0B184D]">{t("photos")}</p>
+            <p className="mt-0.5 text-xs font-normal text-muted-foreground">{t("photosHint")}</p>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={photos.length >= 6 || uploading}
+              className="mt-2 block w-full text-sm"
+              onChange={(event) => {
+                const files = event.target.files ? Array.from(event.target.files) : [];
+                event.target.value = "";
+                if (files.length > 0) void storePhotos(files);
+              }}
+            />
+            {photos.length > 0 ? (
+              <ul className="mt-2 flex gap-2 overflow-x-auto">
+                {photos.map((src) => (
+                  <li key={src} className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg">
+                    <img src={src} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      className="absolute right-1 top-1 rounded-full bg-white/90 px-1.5 text-xs font-semibold text-[#0B184D]"
+                      onClick={() => setPhotos((current) => current.filter((item) => item !== src))}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-[#0B184D]">
+              {t("when")}
+              <input required type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
+            </label>
+            <label className="block text-xs font-semibold text-[#0B184D]">
+              {t("place")}
+              <input required value={placeName} onChange={(event) => setPlaceName(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("pin")}</p>
+          <EventMap lat={pin?.lat ?? place?.lat ?? null} lng={pin?.lng ?? place?.lng ?? null} onPick={(lat, lng) => setPin({ lat, lng })} />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                navigator.geolocation?.getCurrentPosition((pos) => {
+                  const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                  setPin(next);
+                  setPlace(next);
+                });
+              }}
+            >
+              {t("locate")}
+            </Button>
+            <Button type="submit" disabled={saving || uploading}>
+              {saving || uploading ? "…" : t("publish")}
+            </Button>
+          </div>
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </form>
+      ) : (
+        <p className="mt-4 text-sm text-muted-foreground">
+          <Link href="/register" className="font-semibold text-[#0D8BFF]">{t("signIn")}</Link>
+        </p>
+      )}
       <form
         className="mt-4 flex gap-2"
         onSubmit={(event) => {
@@ -128,7 +264,7 @@ export function EventsScreen() {
         <Button type="submit">{t("search")}</Button>
       </form>
       <div className="mt-4">
-        {events.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> : <EventCards events={events} />}
+        {events.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> : <EventPosts events={events} />}
       </div>
       <div className="mt-4 flex gap-2">
         <Button
@@ -157,48 +293,6 @@ export function EventsScreen() {
           {t("next")}
         </Button>
       </div>
-
-      {user ? (
-        <form id="new" onSubmit={(event) => void publish(event)} className="mt-8 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-sm">
-          <h2 className="text-lg font-bold text-[#0B184D]">{t("create")}</h2>
-          <input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("title")} className="h-11 w-full rounded-lg border border-border px-3 text-sm" />
-          <textarea value={text} onChange={(event) => setText(event.target.value)} rows={3} placeholder={t("create")} className="w-full rounded-lg border border-border px-3 py-2 text-sm" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-[#0B184D]">
-              {t("when")}
-              <input required type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
-            </label>
-            <label className="block text-xs font-semibold text-[#0B184D]">
-              {t("place")}
-              <input required value={placeName} onChange={(event) => setPlaceName(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
-            </label>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("pin")}</p>
-          <EventMap lat={pin?.lat ?? place?.lat ?? null} lng={pin?.lng ?? place?.lng ?? null} onPick={(lat, lng) => setPin({ lat, lng })} />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                navigator.geolocation?.getCurrentPosition((pos) => {
-                  const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                  setPin(next);
-                  setPlace(next);
-                });
-              }}
-            >
-              {t("locate")}
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "…" : t("publish")}
-            </Button>
-          </div>
-          {hosts.some((host) => accountKindOf(host) === "group" || accountKindOf(host) === "agency") ? (
-            <p className="text-xs text-muted-foreground">{actingAs ? hosts.find((host) => host.id === actingAs)?.name : user.name}</p>
-          ) : null}
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        </form>
-      ) : null}
     </div>
   );
 }

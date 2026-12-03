@@ -116,6 +116,8 @@ export type LiveEvent = {
   title: string;
   text: string;
   placeName: string;
+  coverUrl?: string;
+  imageUrls?: string[];
   lat: number;
   lng: number;
   startsAt: string;

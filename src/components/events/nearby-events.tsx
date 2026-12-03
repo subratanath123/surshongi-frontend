@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { RichText } from "@/components/media/rich-text";
 import { Link } from "@/i18n/navigation";
 import { apiUrl } from "@/lib/api-base";
+import { useCurrentUser } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
 
 function whenLabel(iso: string, locale: string) {
@@ -25,21 +27,18 @@ export function EventCards({ events }: { events: LiveEvent[] }) {
   return (
     <ul className="mt-3 flex gap-3 overflow-x-auto pb-1">
       {events.map((event) => (
-        <li key={event.id} className="w-64 shrink-0 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-          <iframe
-            title={event.placeName}
-            className="h-28 w-full border-0"
-            src={`https://www.openstreetmap.org/export/embed.html?bbox=${event.lng - 0.02}%2C${event.lat - 0.015}%2C${event.lng + 0.02}%2C${event.lat + 0.015}&layer=mapnik&marker=${event.lat}%2C${event.lng}`}
-          />
-          <div className="space-y-1 p-3">
-            <p className="text-xs font-semibold text-[#0D8BFF]">{whenLabel(event.startsAt, locale)}</p>
-            <p className="line-clamp-2 text-sm font-semibold text-[#0B184D]">{event.title}</p>
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+        <li key={event.id} className="relative h-44 w-64 shrink-0 overflow-hidden rounded-xl border border-border bg-[#0B184D] shadow-sm">
+          <EventFace event={event} />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/25 to-transparent" />
+          <div className="relative flex h-full flex-col justify-end space-y-1 p-3 text-white">
+            <p className="text-xs font-semibold">{whenLabel(event.startsAt, locale)}</p>
+            <p className="line-clamp-2 text-sm font-semibold">{event.title}</p>
+            <p className="flex items-center gap-1 text-xs text-white/85">
               <MapPin className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate">{event.placeName}</span>
             </p>
             {typeof event.distanceKm === "number" ? (
-              <p className="text-xs text-muted-foreground">{t("km", { km: event.distanceKm })}</p>
+              <p className="text-xs text-white/80">{t("km", { km: event.distanceKm })}</p>
             ) : null}
           </div>
         </li>
@@ -48,8 +47,55 @@ export function EventCards({ events }: { events: LiveEvent[] }) {
   );
 }
 
+function mapSrc(event: LiveEvent) {
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${event.lng - 0.02}%2C${event.lat - 0.015}%2C${event.lng + 0.02}%2C${event.lat + 0.015}&layer=mapnik&marker=${event.lat}%2C${event.lng}`;
+}
+
+function EventFace({ event }: { event: LiveEvent }) {
+  if (event.coverUrl) {
+    return <img src={event.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />;
+  }
+  return <iframe title={event.placeName} className="absolute inset-0 h-full w-full border-0" src={mapSrc(event)} />;
+}
+
+export function EventPosts({ events }: { events: LiveEvent[] }) {
+  const locale = useLocale();
+  if (events.length === 0) return null;
+  return (
+    <ul className="space-y-4">
+      {events.map((event) => (
+        <li key={event.id} className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+          <div className="relative h-52 bg-[#0B184D]">
+            <EventFace event={event} />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/20 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 space-y-1 p-4 text-white">
+              <p className="text-xs font-semibold">{whenLabel(event.startsAt, locale)}</p>
+              <h3 className="text-xl font-bold">{event.title}</h3>
+              <p className="flex items-center gap-1 text-sm text-white/85">
+                <MapPin className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{event.placeName}</span>
+              </p>
+            </div>
+          </div>
+          {event.text ? <RichText text={event.text} className="space-y-1 px-4 py-3 text-sm text-[#222325]" /> : null}
+          {event.imageUrls && event.imageUrls.length > 0 ? (
+            <ul className="flex gap-2 overflow-x-auto px-4 pb-4">
+              {event.imageUrls.map((src) => (
+                <li key={src} className="h-28 w-40 shrink-0 overflow-hidden rounded-lg">
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function NearbyEvents() {
   const t = useTranslations("Events");
+  const user = useCurrentUser();
   const [events, setEvents] = useState<LiveEvent[]>([]);
 
   useEffect(() => {
@@ -85,9 +131,14 @@ export function NearbyEvents() {
         <h2 id="nearby-events-heading" className="font-display text-xl font-bold text-[#0B184D]">
           {t("nearby")}
         </h2>
-        <Link href="/events" className="text-sm font-semibold text-[#0D8BFF]">
-          {t("more")}
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href={user ? "/events#new" : "/register"} className="rounded-full bg-[#0D8BFF] px-3 py-1.5 text-sm font-semibold text-white">
+            {t("create")}
+          </Link>
+          <Link href="/events" className="text-sm font-semibold text-[#0D8BFF]">
+            {t("more")}
+          </Link>
+        </div>
       </div>
       {events.length === 0 ? (
         <p className="mt-3 rounded-xl border border-border bg-white p-4 text-sm text-muted-foreground">{t("empty")}</p>
