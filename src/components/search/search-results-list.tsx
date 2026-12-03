@@ -10,6 +10,8 @@ import { pick } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
 import { openChatWindow, useCurrentUser } from "@/lib/community-store";
 import { formatNumber, formatRating } from "@/lib/format";
+import { EventCards } from "@/components/events/nearby-events";
+import type { LiveEvent } from "@/lib/db-types";
 import type { MatchSource, SemanticMusicianHit } from "@/lib/search-types";
 
 const sourceLabels: Record<MatchSource, { en: string; bn: string }> = {
@@ -49,16 +51,19 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
 
 export function SearchResultsList({
   hits,
+  events = [],
   query,
   loading,
   onClear,
 }: {
   hits: SemanticMusicianHit[];
+  events?: LiveEvent[];
   query: string;
   loading?: boolean;
   onClear?: () => void;
 }) {
   const home = useTranslations("Home");
+  const eventsCopy = useTranslations("Events");
   const locale = useLocale();
   const router = useRouter();
   const currentUser = useCurrentUser();
@@ -70,6 +75,12 @@ export function SearchResultsList({
       className="mt-5 overflow-hidden rounded-xl border border-border bg-white shadow-sm"
       aria-label={bn ? "সার্চ ফলাফল" : "Search results"}
     >
+      {events.length > 0 ? (
+        <div className="border-b border-border px-5 py-3">
+          <p className="text-sm font-semibold text-[#0B184D]">{eventsCopy("nearby")}</p>
+          <EventCards events={events} />
+        </div>
+      ) : null}
       <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <p className="min-w-0 truncate text-sm text-muted-foreground">
           {loading

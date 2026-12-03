@@ -11,7 +11,10 @@ export type Gender = "female" | "male";
 export type Musician = {
   id: string;
   /** musician is the hireable player. agency books a full stage. member is a normal account. */
-  accountKind?: "musician" | "agency" | "member";
+  accountKind?: "musician" | "agency" | "member" | "group";
+  /** Set when this profile is a group or agency page owned by someone. */
+  ownerId?: string;
+  memberIds?: string[];
   name: string;
   nameBn: string;
   avatarUrl?: string;

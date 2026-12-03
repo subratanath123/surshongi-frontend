@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
+import { NearbyEvents } from "@/components/events/nearby-events";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { RichText, RichTextField } from "@/components/media/rich-text";
 import { StarRating } from "@/components/media/star-rating";
@@ -39,6 +40,7 @@ import {
 import type { CommunityPost, DbUser, PostCategory } from "@/lib/db-types";
 import { formatCount, formatNumber, formatRating } from "@/lib/format";
 import { apiUrl } from "@/lib/api-base";
+import { useActingAs } from "@/lib/acting-as";
 import { accountKindOf, roleLabelKey } from "@/lib/account-kind";
 import { hireSkills } from "@/lib/hire-skills";
 import type { SemanticMusicianHit } from "@/lib/search-types";
@@ -166,10 +168,10 @@ function tileMatches(
   instruments: string[],
   extra = "",
   gender?: "female" | "male",
-  accountKind: "musician" | "agency" | "member" = "musician",
+  accountKind: "musician" | "agency" | "member" | "group" = "musician",
 ) {
   if (tile.id === "agency") return accountKind === "agency";
-  if (accountKind === "agency" || accountKind === "member") return false;
+  if (accountKind === "agency" || accountKind === "member" || accountKind === "group") return false;
   if (tile.gender && gender !== tile.gender) return false;
   const hay = `${instruments.join(" ")} ${extra}`.toLowerCase();
   const termHit = tile.terms.some((term) => hay.includes(term.toLowerCase()));
@@ -314,6 +316,7 @@ function formatPostTime(iso: string, locale: string, hydrated: boolean) {
 
 export function HomeFeed() {
   const t = useTranslations("Home");
+  const collective = useTranslations("Collective");
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -327,6 +330,7 @@ export function HomeFeed() {
   const [searchingVector, setSearchingVector] = useState(false);
   const [vectorQuery, setVectorQuery] = useState("");
   const [vectorHits, setVectorHits] = useState<SemanticMusicianHit[] | null>(null);
+  const [eventHits, setEventHits] = useState<import("@/lib/db-types").LiveEvent[]>([]);
   const searchSeq = useRef(0);
   const [composerOpen, setComposerOpen] = useState(false);
   const [postCategory, setPostCategory] = useState<PostCategory>("offering");
@@ -350,7 +354,8 @@ export function HomeFeed() {
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   const activeUserId = currentUser?.id ?? null;
-  const lookingOnly = !currentUser || accountKindOf(currentUser) === "member";
+  const actingAs = useActingAs();
+  const lookingOnly = !actingAs && (!currentUser || accountKindOf(currentUser) === "member");
   const myFollows = useMemo(
     () => (activeUserId ? (db.follows[activeUserId] ?? []) : []),
     [db.follows, activeUserId],
@@ -399,6 +404,7 @@ export function HomeFeed() {
     return db.users.filter((person) => {
       if (!person.profileCompleted) return false;
       if (person.isPrivate) return false;
+      if (accountKindOf(person) === "group") return false;
       if (accountKindOf(person) === "member" && filter !== "following") return false;
       if (activeUserId && person.id === activeUserId) return false;
       if (filter === "following" && !myFollows.includes(person.id)) return false;
@@ -509,11 +515,15 @@ export function HomeFeed() {
       const res = await fetch(apiUrl(`/community-search?q=${encodeURIComponent(q)}`), {
         cache: "no-store",
       });
-      const data = (await res.json()) as { hits?: SemanticMusicianHit[] };
+      const data = (await res.json()) as { hits?: SemanticMusicianHit[]; events?: import("@/lib/db-types").LiveEvent[] };
       if (seq !== searchSeq.current) return;
       setVectorHits(Array.isArray(data.hits) ? data.hits : []);
+      setEventHits(Array.isArray(data.events) ? data.events : []);
     } catch {
-      if (seq === searchSeq.current) setVectorHits([]);
+      if (seq === searchSeq.current) {
+        setVectorHits([]);
+        setEventHits([]);
+      }
     } finally {
       if (seq === searchSeq.current) setSearchingVector(false);
     }
@@ -523,6 +533,7 @@ export function HomeFeed() {
     searchSeq.current += 1;
     appliedUrlQuery.current = "";
     setVectorHits(null);
+    setEventHits([]);
     setVectorQuery("");
     setSearchingVector(false);
     if (urlQuery) router.replace("/");
@@ -542,6 +553,7 @@ export function HomeFeed() {
       searchSeq.current += 1;
       appliedUrlQuery.current = "";
       setVectorHits(null);
+      setEventHits([]);
       setVectorQuery("");
       setSearchingVector(false);
       if (new URLSearchParams(window.location.search).get("q")) router.replace("/");
@@ -621,6 +633,7 @@ export function HomeFeed() {
       action: "createPost",
       musicianId: authorId,
       category: postCategory,
+      actAs: actingAs || undefined,
       listing: postCategory === "gear" ? postListing : undefined,
       imageUrl: postCategory === "gear" && postListing === "sell" && postImage ? postImage : undefined,
       title: postTitle.trim(),
@@ -643,6 +656,11 @@ export function HomeFeed() {
 
   return (
     <div className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:px-5">
+      {actingAs ? (
+        <p className="mb-3 rounded-xl border border-[#0D8BFF]/30 bg-[#E7F3FF] px-3 py-2 text-sm text-[#0B184D]">
+          {collective("postingAs")} {db.users.find((person) => person.id === actingAs)?.name}. {collective("noChat")}
+        </p>
+      ) : null}
       {service ? null : (
         <div className="flex flex-wrap justify-end gap-2">
           {lookingOnly ? (
@@ -719,6 +737,7 @@ export function HomeFeed() {
         >
           <SearchResultsList
             hits={vectorHits ?? []}
+            events={eventHits}
             query={vectorQuery}
             loading={searchingVector}
             onClear={clearSearch}
@@ -758,6 +777,7 @@ export function HomeFeed() {
         </div>
       ) : (
         <>
+          {service ? null : <NearbyEvents />}
           {/* Filter Pills. Hidden while a hire category is open so its matches sit on screen. */}
           <div
             className={`mt-4 max-w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-border bg-card p-1.5 ${
@@ -1318,7 +1338,8 @@ function PostCard({
   const fullText = pick(locale, post.textBn, post.text);
   const isLong = fullText.length > 260;
   const timeLabel = formatPostTime(post.createdAt, locale, hydrated);
-  const isOwnPost = author.id === activeUserId;
+  const actingAs = useActingAs();
+  const isOwnPost = author.id === activeUserId || post.postedBy === activeUserId || actingAs === post.musicianId;
 
   function openEditor() {
     setEditCategory(post.category);

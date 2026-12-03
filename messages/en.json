@@ -42,6 +42,42 @@
     "activityHint": "Pages opened on this account.",
     "logoutHint": "Leave this account on this phone."
   },
+  "Collective": {
+    "create": "Create a group",
+    "createTitle": "Group or agency",
+    "kindGroup": "Group",
+    "kindAgency": "Agency",
+    "name": "Name",
+    "city": "City",
+    "bio": "About the group",
+    "save": "Create profile",
+    "members": "Members",
+    "add": "Add member",
+    "remove": "Remove",
+    "empty": "No members yet. Add people so this page feels like the real lineup.",
+    "postingAs": "Posting as",
+    "myProfile": "My profile",
+    "switch": "Switch",
+    "noChat": "Chat stays on your own profile. Members do not see it here.",
+    "owner": "Owner"
+  },
+  "Events": {
+    "nearby": "Nearby events",
+    "more": "More events",
+    "title": "Concerts and events",
+    "create": "Add an event",
+    "when": "When",
+    "place": "Place",
+    "pin": "Tap the map or use your location.",
+    "locate": "Use my location",
+    "publish": "Publish event",
+    "empty": "No upcoming events here yet.",
+    "km": "{km} km away",
+    "search": "Search events",
+    "next": "Next",
+    "prev": "Previous",
+    "map": "Map"
+  },
   "Cover": {
     "pick": "Pick a template",
     "hint": "The ones marked for you match the genres on your profile.",
@@ -333,7 +369,8 @@
       "producer": "Mix",
       "lyricist": "Lyrics",
       "agency": "Stage agency",
-      "member": "Member"
+      "member": "Member",
+      "group": "Group"
     },
     "genderFemale": "Female",
     "genderMale": "Male",

@@ -30,6 +30,7 @@ export type CommunityPost = {
   priceBdt?: number;
   youtubeId?: string;
   audioSrc?: string;
+  postedBy?: string;
   loves: number;
   lovedBy: string[];
   createdAt: string;
@@ -107,6 +108,20 @@ export type DbUser = Musician & {
   profileCompleted: boolean;
   /** Skills and genres this person wants at the top of the feed. */
   feedPreferences?: string[];
+};
+
+export type LiveEvent = {
+  id: string;
+  hostId: string;
+  title: string;
+  text: string;
+  placeName: string;
+  lat: number;
+  lng: number;
+  startsAt: string;
+  createdAt: string;
+  distanceKm?: number;
+  host?: { id: string; name: string; nameBn?: string; avatarUrl?: string; accountKind?: string };
 };
 
 export type CommunityDatabase = {

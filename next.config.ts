@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
       { source: "/community-activity", destination: `${backend}/community-activity` },
       { source: "/community-search", destination: `${backend}/community-search` },
       { source: "/community-feed", destination: `${backend}/community-feed` },
+      { source: "/community-events", destination: `${backend}/community-events` },
       { source: "/community-upload", destination: `${backend}/community-upload` },
       { source: "/health", destination: `${backend}/health` },
       { source: "/auth/:path*", destination: `${backend}/auth/:path*` },

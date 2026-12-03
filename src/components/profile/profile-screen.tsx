@@ -39,6 +39,7 @@ import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { SelfieVerify } from "@/components/profile/selfie-verify";
 import { UserAvatar, VerifiedMark } from "@/components/profile/user-avatar";
 import { Button } from "@/components/ui/button";
+import { GroupRoster } from "@/components/groups/group-roster";
 import { accountKindOf, roleLabelKey } from "@/lib/account-kind";
 import { pick } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -507,6 +508,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                     {profile.selfieVerified ? <VerifiedMark label={t("selfieVerified")} className="size-8" /> : null}
                   </h1>
                   <ProfileLinks profile={profile} isOwner={isOwner} />
+                  <GroupRoster profile={profile} />
                   {isOwner ? (
                     <div className="mt-3">
                       <button

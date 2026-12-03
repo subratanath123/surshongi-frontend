@@ -28,6 +28,7 @@ import {
 } from "@/components/media/media-attachment-preview";
 import { PaymentCheck } from "@/components/orders/payment-check";
 import { InstallBanner } from "@/components/pwa/pwa-register";
+import { useActingAs } from "@/lib/acting-as";
 import { roleLabelKey } from "@/lib/account-kind";
 import { pick } from "@/data/catalog";
 import { Link } from "@/i18n/navigation";
@@ -56,6 +57,7 @@ export function FacebookChatDock() {
   const locale = useLocale();
   const { db, chatWindows } = useCommunityStore();
   const currentUser = useCurrentUser();
+  const actingAs = useActingAs();
   const activeUserId = currentUser?.id ?? null;
   const [launcherOpen, setLauncherOpen] = useState(false);
 
@@ -124,7 +126,8 @@ export function FacebookChatDock() {
       .sort((a, b) => b.lastMessage.createdAt.localeCompare(a.lastMessage.createdAt));
   }, [db.messages, db.orders, db.users, activeUserId]);
 
-  if (!activeUserId) {
+  if (actingAs || !activeUserId) {
+    if (actingAs) return null;
     return (
       <div
         className="fixed z-50 w-max max-w-[calc(100%-1.5rem)]"

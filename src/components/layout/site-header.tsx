@@ -5,6 +5,7 @@ import { CircleHelp, ClipboardList, LayoutGrid, LogOut, Scissors, UserRound, X }
 import { useLocale, useTranslations } from "next-intl";
 import { HeaderSearch } from "@/components/layout/header-search";
 import { LanguageToggle } from "@/components/layout/language-toggle";
+import { GroupMenu } from "@/components/groups/group-menu";
 import { MessageAlerts } from "@/components/pwa/message-alerts";
 import { pick } from "@/data/catalog";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -178,6 +179,7 @@ export function SiteHeader() {
                   </button>
                 </>
               ) : null}
+              <GroupMenu onDone={closeMenu} />
               <div className="mx-2 mt-1 flex items-center justify-between border-t border-border py-3">
                 <span className="text-sm font-semibold text-[#0B184D]">{t("language")}</span>
                 <LanguageToggle />
