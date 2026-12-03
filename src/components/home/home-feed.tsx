@@ -10,7 +10,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Upload,
   UserCheck,
   UserPlus,
   UserRound,
@@ -20,6 +19,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { NearbyEvents } from "@/components/events/nearby-events";
 import { AudioPlayer } from "@/components/media/audio-player";
+import { MediaDrop } from "@/components/media/media-drop";
 import { RichText, RichTextField } from "@/components/media/rich-text";
 import { StarRating } from "@/components/media/star-rating";
 import { YoutubePlayer } from "@/components/media/youtube-player";
@@ -33,7 +33,6 @@ import { Link, useRouter } from "@/i18n/navigation";
 import {
   mutateCommunity,
   openChatWindow,
-  uploadAudioFile,
   useCommunityStore,
   useCurrentUser,
   useFollowBusy,
@@ -1057,36 +1056,7 @@ export function HomeFeed() {
                           <p className="mt-2 text-xs text-muted-foreground">{t("gearHint")}</p>
                           {postListing === "sell" ? (
                           <div className="mt-3">
-                            {postImage ? (
-                              <div className="flex items-center gap-3">
-                                <img src={postImage} alt="" className="h-16 w-16 rounded-lg object-cover" />
-                                <button type="button" onClick={() => setPostImage("")} className="text-xs font-semibold text-muted-foreground hover:text-foreground">
-                                  {t("removeAudio")}
-                                </button>
-                              </div>
-                            ) : (
-                              <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 text-sm font-medium text-[#0B184D] hover:border-[#0D8BFF]">
-                                <Upload className="size-4 text-primary" />
-                                {t("gearPhoto")}
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="sr-only"
-                                  onChange={async (e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = "";
-                                    if (!file) return;
-                                    setUploading(true);
-                                    try {
-                                      const res = await uploadAudioFile(file);
-                                      if (res.kind === "image" || file.type.startsWith("image/")) setPostImage(res.url);
-                                    } finally {
-                                      setUploading(false);
-                                    }
-                                  }}
-                                />
-                              </label>
-                            )}
+                            <MediaDrop kind="image" value={postImage} onChange={setPostImage} onBusy={setUploading} label={t("gearPhoto")} />
                           </div>
                           ) : null}
                         </div>
@@ -1170,40 +1140,8 @@ export function HomeFeed() {
                         <p className="text-xs font-semibold text-[#0B184D]">
                           {t("fieldAudio")} <span className="font-normal text-muted-foreground">({t("optional")})</span>
                         </p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 text-sm font-medium text-[#0B184D] hover:border-[#0D8BFF]">
-                            <Upload className="size-4 text-primary" />
-                            {uploading ? t("uploading") : t("uploadAudio")}
-                            <input
-                              type="file"
-                              accept="audio/*"
-                              className="sr-only"
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                setUploading(true);
-                                try {
-                                  const res = await uploadAudioFile(file);
-                                  setPostAudio(res.url);
-                                } finally {
-                                  setUploading(false);
-                                }
-                              }}
-                            />
-                          </label>
-                          {postAudio ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-3 text-xs text-[#0B184D]">
-                              {t("audioAttached")}
-                              <button
-                                type="button"
-                                onClick={() => setPostAudio("")}
-                                className="grid size-5 place-items-center rounded-full hover:bg-white"
-                                aria-label={t("removeAudio")}
-                              >
-                                <X className="size-3" />
-                              </button>
-                            </span>
-                          ) : null}
+                        <div className="mt-1.5">
+                          <MediaDrop kind="audio" value={postAudio} onChange={setPostAudio} onBusy={setUploading} label={t("uploadAudio")} />
                         </div>
                       </div>
                       )}
@@ -1222,7 +1160,8 @@ export function HomeFeed() {
                         <Button type="button" size="sm" variant="ghost" onClick={() => setComposerOpen(false)}>
                           {t("cancel")}
                         </Button>
-                        <Button type="submit" size="sm">
+                        <Button type="submit" size="sm" disabled={uploading}>
+                          {uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                           {t("publishPost")}
                         </Button>
                       </div>
@@ -1582,38 +1521,7 @@ function PostCard({
               ))}
             </div>
             {editListing === "sell" ? (
-              <div>
-                {editImage ? (
-                  <div className="flex items-center gap-3">
-                    <img src={editImage} alt="" className="h-14 w-14 rounded-lg object-cover" />
-                    <button type="button" onClick={() => setEditImage("")} className="text-xs font-semibold text-muted-foreground">
-                      {t("removeAudio")}
-                    </button>
-                  </div>
-                ) : (
-                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium">
-                    <Upload className="size-3.5 text-primary" />
-                    {t("gearPhoto")}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        setUploadingEditAudio(true);
-                        try {
-                          const res = await uploadAudioFile(file);
-                          if (res.kind === "image" || file.type.startsWith("image/")) setEditImage(res.url);
-                        } finally {
-                          setUploadingEditAudio(false);
-                        }
-                      }}
-                    />
-                  </label>
-                )}
-              </div>
+              <MediaDrop kind="image" value={editImage} onChange={setEditImage} onBusy={setUploadingEditAudio} label={t("gearPhoto")} />
             ) : null}
             </>
           ) : null}
@@ -1649,34 +1557,7 @@ function PostCard({
               className="h-9 rounded-xl border border-border bg-card px-3 text-xs"
             />
             {editCategory === "gear" ? null : (
-            <div className="flex items-center gap-2">
-              <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium hover:border-primary">
-                <Upload className="size-3.5 text-primary" />
-                {uploadingEditAudio ? t("uploading") : t("uploadAudio")}
-                <input
-                  type="file"
-                  accept="audio/*"
-                  className="sr-only"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingEditAudio(true);
-                    try {
-                      const res = await uploadAudioFile(file);
-                      setEditAudio(res.url);
-                    } finally {
-                      setUploadingEditAudio(false);
-                    }
-                  }}
-                />
-              </label>
-              <input
-                value={editAudio}
-                onChange={(e) => setEditAudio(e.target.value)}
-                placeholder="/media/farhan-guitar.wav"
-                className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-card px-2.5 text-xs"
-              />
-            </div>
+            <MediaDrop kind="audio" value={editAudio} onChange={setEditAudio} onBusy={setUploadingEditAudio} label={t("uploadAudio")} />
             )}
           </div>
 

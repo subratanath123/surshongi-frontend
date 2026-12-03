@@ -1,21 +1,19 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ImagePlus, Images } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { EventMap } from "@/components/events/event-map";
 import { EventPosts } from "@/components/events/nearby-events";
+import { MediaDrop, PhotoGridDrop } from "@/components/media/media-drop";
 import { RichTextField } from "@/components/media/rich-text";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { useActingAs } from "@/lib/acting-as";
 import { apiUrl } from "@/lib/api-base";
 import { SessionSpinner } from "@/components/ui/session-spinner";
-import { mutateCommunity, uploadAudioFile, useCommunityStore, useCurrentUser } from "@/lib/community-store";
+import { mutateCommunity, useCommunityStore, useCurrentUser } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
-
-const pickButton =
-  "mt-2 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#0D8BFF] bg-[#E7F3FF] px-4 text-sm font-semibold text-[#0D8BFF] hover:bg-[#d6ebff] focus-within:ring-2 focus-within:ring-[#0D8BFF]/40";
 
 export function EventsScreen() {
   const t = useTranslations("Events");
@@ -37,7 +35,9 @@ export function EventsScreen() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const uploading = uploadingCover || uploadingPhotos;
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -74,39 +74,6 @@ export function EventsScreen() {
   const hosts = db.users.filter(
     (person) => person.ownerId === user?.id || (user && person.memberIds?.includes(user.id)),
   );
-
-  async function storeCover(file: File) {
-    setUploading(true);
-    setError("");
-    try {
-      const saved = await uploadAudioFile(file);
-      if (saved.kind && saved.kind !== "image") throw new Error(t("uploadFailed"));
-      setCover(saved.url);
-    } catch (ex) {
-      setError(ex instanceof Error && ex.message && ex.message !== "Upload failed" ? ex.message : t("uploadFailed"));
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function storePhotos(files: File[]) {
-    setUploading(true);
-    setError("");
-    try {
-      const room = 6 - photos.length;
-      const next: string[] = [];
-      for (const file of files.slice(0, room)) {
-        const saved = await uploadAudioFile(file);
-        if (saved.kind && saved.kind !== "image") throw new Error(t("uploadFailed"));
-        next.push(saved.url);
-      }
-      setPhotos((current) => [...current, ...next].slice(0, 6));
-    } catch (ex) {
-      setError(ex instanceof Error && ex.message && ex.message !== "Upload failed" ? ex.message : t("uploadFailed"));
-    } finally {
-      setUploading(false);
-    }
-  }
 
   async function publish(event: FormEvent) {
     event.preventDefault();
@@ -163,67 +130,17 @@ export function EventsScreen() {
         <form id="new" onSubmit={(event) => void publish(event)} className="mt-4 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-sm">
           <h2 className="text-lg font-bold text-[#0B184D]">{t("create")}</h2>
           <p className="text-sm text-muted-foreground">{t("who", { name: actingAs ? hosts.find((host) => host.id === actingAs)?.name ?? user.name : user.name })}</p>
-          <div className="relative h-40 overflow-hidden rounded-xl bg-[#0B184D]">
-            {cover ? <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/30 to-transparent" />
-            <p className="absolute inset-x-0 bottom-0 px-4 py-3 text-lg font-bold text-white">{title.trim() || t("name")}</p>
-          </div>
           <div>
             <p className="text-xs font-semibold text-[#0B184D]">{t("cover")}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("coverHint")}</p>
-            <label className={pickButton}>
-              <ImagePlus className="size-4" aria-hidden />
-              {cover ? t("coverChange") : t("coverButton")}
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                disabled={uploading}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void storeCover(file);
-                }}
-              />
-            </label>
+            <p className="mt-0.5 mb-2 text-xs text-muted-foreground">{t("coverHint")}</p>
+            <MediaDrop kind="image" value={cover} onChange={setCover} onBusy={setUploadingCover} label={t("coverButton")} />
           </div>
           <input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("name")} className="h-11 w-full rounded-lg border border-border px-3 text-sm" />
           <RichTextField value={text} onChange={setText} rows={5} placeholder={t("about")} />
           <div>
             <p className="text-xs font-semibold text-[#0B184D]">{t("photos")}</p>
-            <p className="mt-0.5 text-xs font-normal text-muted-foreground">{t("photosHint")}</p>
-            <label className={`${pickButton} ${photos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}>
-              <Images className="size-4" aria-hidden />
-              {t("photosButton")}
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                disabled={photos.length >= 6 || uploading}
-                onChange={(event) => {
-                  const files = event.target.files ? Array.from(event.target.files) : [];
-                  event.target.value = "";
-                  if (files.length > 0) void storePhotos(files);
-                }}
-              />
-            </label>
-            {photos.length > 0 ? (
-              <ul className="mt-2 flex gap-2 overflow-x-auto">
-                {photos.map((src) => (
-                  <li key={src} className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg">
-                    <img src={src} alt="" className="h-full w-full object-cover" />
-                    <button
-                      type="button"
-                      className="absolute right-1 top-1 rounded-full bg-white/90 px-1.5 text-xs font-semibold text-[#0B184D]"
-                      onClick={() => setPhotos((current) => current.filter((item) => item !== src))}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <p className="mt-0.5 mb-2 text-xs font-normal text-muted-foreground">{t("photosHint")}</p>
+            <PhotoGridDrop value={photos} onChange={setPhotos} onBusy={setUploadingPhotos} label={t("photosButton")} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-semibold text-[#0B184D]">
@@ -254,7 +171,8 @@ export function EventsScreen() {
               {t("locate")}
             </Button>
             <Button type="submit" disabled={saving || uploading}>
-              {saving || uploading ? "…" : t("publish")}
+              {saving || uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              {t("publish")}
             </Button>
           </div>
           {error ? <p className="text-xs text-destructive">{error}</p> : null}

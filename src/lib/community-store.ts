@@ -428,29 +428,44 @@ export async function mutateCommunity<T = { db: CommunityDatabase; user?: DbUser
 
 const UPLOAD_CHUNK_BYTES = 3 * 1024 * 1024;
 
-async function postUpload(formData: FormData) {
-  const res = await fetch(apiUrl("/community-upload"), {
-    method: "POST",
-    body: formData,
+type UploadReply = {
+  url?: string;
+  name?: string;
+  kind?: "image" | "audio" | "video";
+  error?: string;
+  received?: number;
+};
+
+function postUpload(formData: FormData, onSent?: (bytes: number) => void): Promise<UploadReply> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", apiUrl("/community-upload"));
+    if (onSent) xhr.upload.onprogress = (event) => onSent(event.loaded);
+    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.onload = () => {
+      let data: UploadReply = {};
+      try {
+        data = JSON.parse(xhr.responseText) as UploadReply;
+      } catch {
+        data = {};
+      }
+      if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data.error || "Upload failed"));
+      else resolve(data);
+    };
+    xhr.send(formData);
   });
-  const data = (await res.json().catch(() => ({}))) as {
-    url?: string;
-    name?: string;
-    kind?: "image" | "audio" | "video";
-    error?: string;
-    received?: number;
-  };
-  if (!res.ok) throw new Error(data.error || "Upload failed");
-  return data;
 }
 
+/** `onProgress` receives 0..1 as bytes leave the browser. */
 export async function uploadAudioFile(
   file: File,
+  onProgress?: (fraction: number) => void,
 ): Promise<{ url: string; name: string; kind?: "image" | "audio" | "video" }> {
+  const report = (sent: number) => onProgress?.(file.size > 0 ? Math.min(1, sent / file.size) : 1);
   if (file.size <= UPLOAD_CHUNK_BYTES) {
     const formData = new FormData();
     formData.append("file", file);
-    const data = await postUpload(formData);
+    const data = await postUpload(formData, onProgress ? (bytes) => report(Math.min(bytes, file.size)) : undefined);
     if (!data.url) throw new Error(data.error || "Upload failed");
     return { url: data.url, name: data.name || file.name, kind: data.kind };
   }
@@ -468,7 +483,10 @@ export async function uploadAudioFile(
     formData.append("chunkCount", String(chunkCount));
     formData.append("filename", file.name);
     if (file.type) formData.append("contentType", file.type);
-    const data = await postUpload(formData);
+    const data = await postUpload(
+      formData,
+      onProgress ? (bytes) => report(start + Math.min(bytes, piece.size)) : undefined,
+    );
     if (chunkIndex < chunkCount - 1 && typeof data.received !== "number") {
       throw new Error("Upload failed");
     }

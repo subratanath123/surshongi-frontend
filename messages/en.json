@@ -61,6 +61,18 @@
     "noChat": "Chat stays on your own profile. Members do not see it here.",
     "owner": "Owner"
   },
+  "Upload": {
+    "addPhoto": "Add a photo",
+    "addPhotos": "Add photos",
+    "addAudio": "Add an audio file",
+    "addMore": "Add more",
+    "dragHint": "or drag and drop",
+    "uploading": "Uploading {percent}%",
+    "failed": "Upload failed. Tap to try again.",
+    "retry": "Try again",
+    "remove": "Remove",
+    "audioReady": "Audio attached"
+  },
   "Events": {
     "nearby": "Nearby events",
     "more": "More events",

@@ -80,9 +80,14 @@ export function EventPosts({ events }: { events: LiveEvent[] }) {
           </div>
           {event.text ? <RichText text={event.text} className="space-y-1 px-4 py-3 text-sm text-[#222325]" /> : null}
           {event.imageUrls && event.imageUrls.length > 0 ? (
-            <ul className="flex gap-2 overflow-x-auto px-4 pb-4">
-              {event.imageUrls.map((src) => (
-                <li key={src} className="h-28 w-40 shrink-0 overflow-hidden rounded-lg">
+            <ul className={`grid gap-1 ${event.imageUrls.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+              {event.imageUrls.map((src, index, all) => (
+                <li
+                  key={src}
+                  className={`overflow-hidden bg-[#f0f2f5] ${
+                    all.length === 1 ? "aspect-[16/10]" : all.length % 2 === 1 && index === 0 ? "col-span-2 aspect-[16/9]" : "aspect-square"
+                  }`}
+                >
                   <img src={src} alt="" className="h-full w-full object-cover" />
                 </li>
               ))}
