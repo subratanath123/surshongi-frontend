@@ -10,13 +10,15 @@ import { MessageAlerts } from "@/components/pwa/message-alerts";
 import { pick } from "@/data/catalog";
 import { Link, usePathname } from "@/i18n/navigation";
 import { isAdminEmail } from "@/lib/admin";
-import { setSessionUser, useCurrentUser } from "@/lib/community-store";
+import { SessionSpinner } from "@/components/ui/session-spinner";
+import { setSessionUser, useCurrentUser, useSessionReady } from "@/lib/community-store";
 
 export function SiteHeader() {
   const t = useTranslations("Nav");
   const locale = useLocale();
   const pathname = usePathname();
   const user = useCurrentUser();
+  const ready = useSessionReady();
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -88,7 +90,14 @@ export function SiteHeader() {
               </button>
             </div>
             <div className="max-h-[min(32rem,70vh)] overflow-y-auto px-2 pb-2">
-              {user ? (
+              {!ready ? (
+                <div className="flex items-center gap-3 rounded-xl px-2 py-2.5" role="status">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#E7F3FF]">
+                    <SessionSpinner />
+                  </span>
+                  <span className="h-3 w-28 animate-pulse rounded-full bg-[#e4e6eb]" />
+                </div>
+              ) : user ? (
                 <Link href={`/u/${user.id}`} onClick={closeMenu} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f0f2f5]">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0B184D] text-sm font-bold text-white">
                     {name.slice(0, 1)}

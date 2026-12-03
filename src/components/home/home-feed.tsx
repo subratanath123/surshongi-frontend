@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
   Globe,
   Heart,
   Loader2,
@@ -26,6 +27,7 @@ import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import { Button } from "@/components/ui/button";
+import { SessionSpinner } from "@/components/ui/session-spinner";
 import { pick, type Musician, type Role } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -333,6 +335,16 @@ export function HomeFeed() {
   const [eventHits, setEventHits] = useState<import("@/lib/db-types").LiveEvent[]>([]);
   const searchSeq = useRef(0);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+
+  useEffect(() => {
+    const openFromHash = () => {
+      if (window.location.hash === "#feed-prefs") setPrefsOpen(true);
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, []);
   const [postCategory, setPostCategory] = useState<PostCategory>("offering");
   const [postListing, setPostListing] = useState<"sell" | "buy">("sell");
   const [postImage, setPostImage] = useState("");
@@ -663,7 +675,12 @@ export function HomeFeed() {
       ) : null}
       {service ? null : (
         <div className="flex flex-wrap justify-end gap-2">
-          {lookingOnly ? (
+          {!hydrated ? (
+            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4" role="status">
+              <SessionSpinner className="size-4" />
+              <span className="h-2.5 w-24 animate-pulse rounded-full bg-[#e4e6eb]" />
+            </span>
+          ) : lookingOnly ? (
             <>
               <Button
                 type="button"
@@ -901,17 +918,32 @@ export function HomeFeed() {
 
                 <div
                   id="feed-prefs"
-                  className="scroll-mt-24 rounded-xl border border-border bg-white p-4 shadow-sm"
+                  className="scroll-mt-24 rounded-xl border border-border bg-white shadow-sm"
                   aria-busy={prefsBusy}
                 >
-                  <p className="flex items-center gap-2 text-xs font-semibold text-[#0B184D]">
+                  <button
+                    type="button"
+                    aria-expanded={prefsOpen}
+                    aria-controls="feed-prefs-body"
+                    onClick={() => setPrefsOpen((open) => !open)}
+                    className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-[#0B184D]"
+                  >
                     {prefsBusy ? (
                       <Loader2 className="size-3.5 animate-spin text-[#0D8BFF]" aria-hidden="true" />
                     ) : null}
-                    {t("feedPrefsLabel")}
-                  </p>
-                  {currentUser ? (
-                    <>
+                    <span className="flex-1">{t("feedPrefsLabel")}</span>
+                    {currentUser && (currentUser.feedPreferences ?? []).length > 0 ? (
+                      <span className="rounded-full bg-[#E7F3FF] px-2 py-0.5 text-xs font-semibold text-[#0D8BFF]">
+                        {t("feedPrefsCount", { count: (currentUser.feedPreferences ?? []).length })}
+                      </span>
+                    ) : null}
+                    <ChevronDown
+                      className={`size-4 text-muted-foreground transition-transform ${prefsOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                  {!prefsOpen ? null : currentUser ? (
+                    <div id="feed-prefs-body" className="border-t border-border px-4 pt-1 pb-4">
                       <div className="mt-2 flex flex-wrap gap-2">
                         {feedPreferenceIds.map((id) => {
                           const selected = (currentUser.feedPreferences ?? []).includes(id);
@@ -942,9 +974,9 @@ export function HomeFeed() {
                         })}
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">{t("feedPrefsHint")}</p>
-                    </>
+                    </div>
                   ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p id="feed-prefs-body" className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
                       <Link href="/register" className="font-semibold text-primary underline">
                         {t("feedPrefsSignIn")}
                       </Link>

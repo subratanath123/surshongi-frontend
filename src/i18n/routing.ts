@@ -1,11 +1,11 @@
 import { defineRouting } from "next-intl/routing";
 
 export const routing = defineRouting({
-  locales: ["bn", "en"],
-  defaultLocale: "bn",
+  locales: ["en", "bn"],
+  defaultLocale: "en",
   localePrefix: "as-needed",
-  // Keep the first visit in Bangla. A phone set to English is common in
-  // Bangladesh and should not redirect `/` to `/en`. The toggle uses the URL.
+  // Every first visit opens in English at `/`; Bangla lives under `/bn`.
+  // The toggle uses the URL, not the browser language.
   localeDetection: false,
 });
 

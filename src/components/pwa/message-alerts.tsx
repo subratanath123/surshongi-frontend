@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { mutateCommunity, useCurrentUser } from "@/lib/community-store";
+import { SessionSpinner } from "@/components/ui/session-spinner";
+import { mutateCommunity, useCurrentUser, useSessionReady } from "@/lib/community-store";
 import { firebaseConfig, firebaseVapidKey } from "@/lib/firebase-public";
 
 let listening = false;
@@ -40,6 +41,7 @@ export function MessageAlerts() {
   const t = useTranslations("Pwa");
   const router = useRouter();
   const user = useCurrentUser();
+  const ready = useSessionReady();
   const [permission, setPermission] = useState<NotificationPermission | "unknown">("unknown");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -66,6 +68,14 @@ export function MessageAlerts() {
       })
       .catch(() => setFailed(true))
       .finally(() => setBusy(false));
+  }
+
+  if (!ready) {
+    return (
+      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-white" role="status" aria-label={t("notify")}>
+        <SessionSpinner />
+      </span>
+    );
   }
 
   return (

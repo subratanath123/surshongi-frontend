@@ -46,10 +46,10 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
     },
     alternates: {
-      canonical: locale === "en" ? "/en" : "/",
+      canonical: locale === "bn" ? "/bn" : "/",
       languages: {
-        bn: "/",
-        en: "/en",
+        en: "/",
+        bn: "/bn",
         "x-default": "/",
       },
     },
@@ -60,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
       alternateLocale: locale === "bn" ? ["en_US"] : ["bn_BD"],
       type: "website",
       siteName: t("siteName"),
-      url: locale === "en" ? "/en" : "/",
+      url: locale === "bn" ? "/bn" : "/",
     },
   };
 }

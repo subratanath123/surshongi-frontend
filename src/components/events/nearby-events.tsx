@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { RichText } from "@/components/media/rich-text";
 import { Link } from "@/i18n/navigation";
 import { apiUrl } from "@/lib/api-base";
-import { useCurrentUser } from "@/lib/community-store";
+import { SessionSpinner } from "@/components/ui/session-spinner";
+import { useCurrentUser, useSessionReady } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
 
 function whenLabel(iso: string, locale: string) {
@@ -96,6 +97,7 @@ export function EventPosts({ events }: { events: LiveEvent[] }) {
 export function NearbyEvents() {
   const t = useTranslations("Events");
   const user = useCurrentUser();
+  const ready = useSessionReady();
   const [events, setEvents] = useState<LiveEvent[]>([]);
 
   useEffect(() => {
@@ -132,9 +134,13 @@ export function NearbyEvents() {
           {t("nearby")}
         </h2>
         <div className="flex items-center gap-3">
-          <Link href={user ? "/events#new" : "/register"} className="rounded-full bg-[#0D8BFF] px-3 py-1.5 text-sm font-semibold text-white">
-            {t("create")}
-          </Link>
+          {ready ? (
+            <Link href={user ? "/events#new" : "/register"} className="rounded-full bg-[#0D8BFF] px-3 py-1.5 text-sm font-semibold text-white">
+              {t("create")}
+            </Link>
+          ) : (
+            <SessionSpinner />
+          )}
           <Link href="/events" className="text-sm font-semibold text-[#0D8BFF]">
             {t("more")}
           </Link>

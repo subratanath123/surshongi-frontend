@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { Loader2, MapPin, Search } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+
+type PlaceHit = { place_id: number; display_name: string; lat: string; lon: string };
 
 type LeafletMap = {
   setView: (center: [number, number], zoom: number) => void;
@@ -46,11 +50,18 @@ export function EventMap({
   lat,
   lng,
   onPick,
+  onPlace,
 }: {
   lat: number | null;
   lng: number | null;
   onPick: (lat: number, lng: number) => void;
+  onPlace?: (name: string) => void;
 }) {
+  const t = useTranslations("Events");
+  const locale = useLocale();
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PlaceHit[] | null>(null);
+  const [finding, setFinding] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -103,5 +114,83 @@ export function EventMap({
     if (lat != null && lng != null) place?.([lat, lng]);
   }, [lat, lng]);
 
-  return <div ref={node} className="h-64 w-full overflow-hidden rounded-xl border border-border" />;
+  async function find() {
+    const text = query.trim();
+    if (text.length < 2) return;
+    setFinding(true);
+    try {
+      const params = new URLSearchParams({ q: text, format: "json", limit: "5", "accept-language": locale === "bn" ? "bn,en" : "en" });
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+      setHits(res.ok ? ((await res.json()) as PlaceHit[]) : []);
+    } catch {
+      setHits([]);
+    } finally {
+      setFinding(false);
+    }
+  }
+
+  function choose(hit: PlaceHit) {
+    const nextLat = Number(hit.lat);
+    const nextLng = Number(hit.lon);
+    if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng)) return;
+    onPick(nextLat, nextLng);
+    onPlace?.(hit.display_name.split(",").slice(0, 3).join(",").trim());
+    setHits(null);
+  }
+
+  function onKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void find();
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={onKey}
+              placeholder={t("findPlace")}
+              aria-label={t("findPlace")}
+              className="h-11 w-full rounded-lg border border-border pr-3 pl-9 text-sm outline-none focus-visible:border-[#0D8BFF]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void find()}
+            disabled={finding || query.trim().length < 2}
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D8BFF] px-4 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {finding ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />}
+            {t("findButton")}
+          </button>
+        </div>
+        {hits ? (
+          <ul className="absolute inset-x-0 top-full z-[1100] mt-1 overflow-hidden rounded-lg border border-border bg-white shadow-lg">
+            {hits.length === 0 ? (
+              <li className="px-3 py-2.5 text-sm text-muted-foreground">{t("noPlace")}</li>
+            ) : (
+              hits.map((hit) => (
+                <li key={hit.place_id}>
+                  <button
+                    type="button"
+                    onClick={() => choose(hit)}
+                    className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-sm text-[#0B184D] hover:bg-[#f0f2f5]"
+                  >
+                    <MapPin className="mt-0.5 size-4 shrink-0 text-[#0D8BFF]" aria-hidden />
+                    <span className="line-clamp-2">{hit.display_name}</span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        ) : null}
+      </div>
+      <div ref={node} className="h-64 w-full overflow-hidden rounded-xl border border-border" />
+    </div>
+  );
 }

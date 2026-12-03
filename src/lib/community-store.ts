@@ -212,6 +212,11 @@ export function useCurrentUser(): DbUser | null {
   return db.users.find((u) => u.id === currentUserId) ?? null;
 }
 
+/** False until the first session check returns, so the UI does not flash the signed-out view. */
+export function useSessionReady() {
+  return useCommunityStore().hydrated;
+}
+
 export function useFollowBusy(musicianId: string) {
   const { pendingKeys } = useCommunityStore();
   return pendingKeys.includes(`follow:${musicianId}`);

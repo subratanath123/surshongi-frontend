@@ -1,23 +1,27 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { ImagePlus, Images } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { EventMap } from "@/components/events/event-map";
 import { EventPosts } from "@/components/events/nearby-events";
 import { RichTextField } from "@/components/media/rich-text";
-import { CoverPicker } from "@/components/profile/cover-picker";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { useActingAs } from "@/lib/acting-as";
 import { apiUrl } from "@/lib/api-base";
+import { SessionSpinner } from "@/components/ui/session-spinner";
 import { mutateCommunity, uploadAudioFile, useCommunityStore, useCurrentUser } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
+
+const pickButton =
+  "mt-2 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#0D8BFF] bg-[#E7F3FF] px-4 text-sm font-semibold text-[#0D8BFF] hover:bg-[#d6ebff] focus-within:ring-2 focus-within:ring-[#0D8BFF]/40";
 
 export function EventsScreen() {
   const t = useTranslations("Events");
   const user = useCurrentUser();
   const actingAs = useActingAs();
-  const { db } = useCommunityStore();
+  const { db, hydrated } = useCommunityStore();
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<Array<string | null>>([]);
@@ -151,7 +155,11 @@ export function EventsScreen() {
           SurShongi
         </Link>
       </div>
-      {user ? (
+      {!hydrated ? (
+        <div className="mt-4 flex h-24 items-center justify-center rounded-2xl border border-border bg-white" role="status">
+          <SessionSpinner className="size-6" />
+        </div>
+      ) : user ? (
         <form id="new" onSubmit={(event) => void publish(event)} className="mt-4 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-sm">
           <h2 className="text-lg font-bold text-[#0B184D]">{t("create")}</h2>
           <p className="text-sm text-muted-foreground">{t("who", { name: actingAs ? hosts.find((host) => host.id === actingAs)?.name ?? user.name : user.name })}</p>
@@ -160,38 +168,46 @@ export function EventsScreen() {
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/30 to-transparent" />
             <p className="absolute inset-x-0 bottom-0 px-4 py-3 text-lg font-bold text-white">{title.trim() || t("name")}</p>
           </div>
-          <label className="block text-xs font-semibold text-[#0B184D]">
-            {t("cover")}
-            <span className="mt-0.5 block font-normal text-muted-foreground">{t("coverHint")}</span>
-            <input
-              type="file"
-              accept="image/*"
-              className="mt-2 block w-full text-sm font-normal"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void storeCover(file);
-              }}
-            />
-          </label>
-          <CoverPicker genres={[]} selected={cover} disabled={uploading} onSelect={setCover} />
+          <div>
+            <p className="text-xs font-semibold text-[#0B184D]">{t("cover")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("coverHint")}</p>
+            <label className={pickButton}>
+              <ImagePlus className="size-4" aria-hidden />
+              {cover ? t("coverChange") : t("coverButton")}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={uploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void storeCover(file);
+                }}
+              />
+            </label>
+          </div>
           <input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("name")} className="h-11 w-full rounded-lg border border-border px-3 text-sm" />
           <RichTextField value={text} onChange={setText} rows={5} placeholder={t("about")} />
           <div>
             <p className="text-xs font-semibold text-[#0B184D]">{t("photos")}</p>
             <p className="mt-0.5 text-xs font-normal text-muted-foreground">{t("photosHint")}</p>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              disabled={photos.length >= 6 || uploading}
-              className="mt-2 block w-full text-sm"
-              onChange={(event) => {
-                const files = event.target.files ? Array.from(event.target.files) : [];
-                event.target.value = "";
-                if (files.length > 0) void storePhotos(files);
-              }}
-            />
+            <label className={`${pickButton} ${photos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}>
+              <Images className="size-4" aria-hidden />
+              {t("photosButton")}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                disabled={photos.length >= 6 || uploading}
+                onChange={(event) => {
+                  const files = event.target.files ? Array.from(event.target.files) : [];
+                  event.target.value = "";
+                  if (files.length > 0) void storePhotos(files);
+                }}
+              />
+            </label>
             {photos.length > 0 ? (
               <ul className="mt-2 flex gap-2 overflow-x-auto">
                 {photos.map((src) => (
@@ -220,7 +236,9 @@ export function EventsScreen() {
             </label>
           </div>
           <p className="text-xs text-muted-foreground">{t("pin")}</p>
-          <EventMap lat={pin?.lat ?? place?.lat ?? null} lng={pin?.lng ?? place?.lng ?? null} onPick={(lat, lng) => setPin({ lat, lng })} />
+          <EventMap lat={pin?.lat ?? place?.lat ?? null} lng={pin?.lng ?? place?.lng ?? null} onPick={(lat, lng) => setPin({ lat, lng })}
+            onPlace={(name) => setPlaceName((current) => current.trim() || name.slice(0, 120))}
+          />
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
