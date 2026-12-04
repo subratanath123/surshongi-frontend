@@ -665,7 +665,15 @@
       "activity": "Admin dashboard",
       "groupNew": "New group",
       "groupEdit": "Edit group"
-    }
+    },
+    "admins": "Admins",
+    "adminsLead": "Admins can open this dashboard. Only the main admin can add or remove admins.",
+    "mainAdmin": "Main admin",
+    "findPerson": "Search a person by name or city to make them an admin",
+    "makeAdmin": "Make admin",
+    "removeAdmin": "Remove",
+    "noPersonFound": "No personal account matches that name.",
+    "adminFailed": "Could not update admins. Try again."
   },
   "Watch": {
     "play": "Play",
@@ -1025,7 +1033,13 @@
     "agencyAside": "This agency offers a full stage performance in one booking. Write the date, the event, and what you need.",
     "memberCardTitle": "Message",
     "memberAside": "This is a regular member, not a musician for hire. You can still send a message.",
-    "needOther": "I need a different part"
+    "needOther": "I need a different part",
+    "editCollectionItem": "Edit",
+    "deleteCollectionItem": "Remove",
+    "deleteCollectionConfirm": "Remove this from your collection?",
+    "updateCollectionItem": "Save changes",
+    "editCollectionTitle": "Edit video / audio",
+    "collectionActionFailed": "Could not save that. Please try again."
   },
   "Orders": {
     "title": "Orders",
@@ -1065,5 +1079,20 @@
     "active": "In progress",
     "statusDelivered": "Delivered",
     "statusCompleted": "Completed"
+  },
+  "Share": {
+    "share": "Share",
+    "title": "Share this profile",
+    "lead": "Post it on Facebook or send it to friends so more people can listen and book.",
+    "message": "Check out {name} on SurShongi",
+    "previewTitle": "{name} on SurShongi",
+    "previewFallback": "Listen to {name}'s work and book them on SurShongi.",
+    "siteName": "SurShongi",
+    "copy": "Copy",
+    "copied": "Copied",
+    "link": "Profile link",
+    "more": "More",
+    "email": "Email",
+    "close": "Close"
   }
 }

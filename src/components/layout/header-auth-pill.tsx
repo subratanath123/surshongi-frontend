@@ -5,7 +5,7 @@ import { Menu } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { pick } from "@/data/catalog";
 import { Link } from "@/i18n/navigation";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdminUser } from "@/lib/admin";
 import { setSessionUser, useCurrentUser } from "@/lib/community-store";
 
 export function HeaderAuthPill() {
@@ -17,7 +17,7 @@ export function HeaderAuthPill() {
 
   if (user) {
     const name = pick(locale, user.nameBn, user.name);
-    const admin = isAdminEmail(user.email);
+    const admin = isAdminUser(user);
     return (
       <div className="relative flex items-center gap-1.5">
         <Link

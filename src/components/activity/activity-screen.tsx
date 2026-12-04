@@ -14,7 +14,10 @@ import {
   X,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { AdminManager } from "@/components/activity/admin-manager";
+import { isAdminEmail } from "@/lib/admin";
 import { apiUrl } from "@/lib/api-base";
+import { useCurrentUser } from "@/lib/community-store";
 import { formatNumber, localizeDigits } from "@/lib/format";
 
 type ActivityEvent = {
@@ -76,6 +79,7 @@ function normalizePath(path: string) {
 export function ActivityScreen() {
   const t = useTranslations("Activity");
   const locale = useLocale();
+  const currentUser = useCurrentUser();
   const [days, setDays] = useState<(typeof RANGES)[number]>(7);
   const [stats, setStats] = useState<Stats | null>(null);
   const [events, setEvents] = useState<ActivityEvent[] | null>(null);
@@ -165,6 +169,8 @@ export function ActivityScreen() {
           </button>
         </div>
       </div>
+
+      {!denied && isAdminEmail(currentUser?.email) ? <AdminManager /> : null}
 
       {denied ? (
         <p className="mt-6 rounded-xl border border-border bg-white p-6 text-sm text-[#0B184D]">{t("denied")}</p>

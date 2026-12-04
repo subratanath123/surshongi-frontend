@@ -10,3 +10,8 @@ export async function POST(request: Request) {
   await connection();
   return proxyBackend(request, "/community-activity");
 }
+
+export async function PUT(request: Request) {
+  await connection();
+  return proxyBackend(request, "/community-activity");
+}

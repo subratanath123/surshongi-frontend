@@ -36,6 +36,7 @@ import { YoutubePlayer } from "@/components/media/youtube-player";
 import { PaymentCheck } from "@/components/orders/payment-check";
 import { CoverPicker } from "@/components/profile/cover-picker";
 import { ProfileLinks } from "@/components/profile/profile-links";
+import { ShareProfile } from "@/components/profile/share-profile";
 import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { SelfieVerify } from "@/components/profile/selfie-verify";
 import { UserAvatar, VerifiedMark } from "@/components/profile/user-avatar";
@@ -90,6 +91,10 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const dragStartRef = useRef<{ startY: number; startPos: number } | null>(null);
   const [addError, setAddError] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [savingItem, setSavingItem] = useState(false);
+  const [removingItemId, setRemovingItemId] = useState<string | null>(null);
+  const [itemError, setItemError] = useState<{ id: string; message: string } | null>(null);
 
   const [orderTitle, setOrderTitle] = useState("");
   const [orderDesc, setOrderDesc] = useState("");
@@ -184,6 +189,14 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
     Boolean(activeUserId) &&
     (profile.ownerId === activeUserId || (profile.memberIds ?? []).includes(activeUserId!));
   const canManage = isOwner || managesGroup;
+  const shareButton = (
+    <ShareProfile
+      profileId={profile.id}
+      name={name}
+      headline={`${role} · ${pick(locale, profile.cityBn, profile.city)}`}
+      avatarUrl={profile.avatarUrl}
+    />
+  );
   const savedCoverPosY = profile.coverPositionY ?? 50;
   const effectiveCoverPosY = repositioningCover ? draftCoverPosY : savedCoverPosY;
 
@@ -341,38 +354,77 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
       setAddError(t("titleNeeded"));
       return;
     }
-    if (addKind === "youtube") {
-      const ytId = youtubeIdFromUrl(addYoutube);
-      if (!ytId) {
-        setAddError(t("badYoutubeLink"));
-        return;
-      }
-      setAddError("");
-      await mutateCommunity({
-        action: "addCollectionItem",
-        musicianId: profile!.id,
-        kind: "youtube",
-        title: addTitle.trim(),
-        youtubeId: ytId,
-      });
-    } else {
-      if (!addAudioUrl.trim()) {
-        setAddError(t("audioNeeded"));
-        return;
-      }
-      setAddError("");
-      await mutateCommunity({
-        action: "addCollectionItem",
-        musicianId: profile!.id,
-        kind: "audio",
-        title: addTitle.trim(),
-        audioSrc: addAudioUrl.trim(),
-      });
+    const ytId = addKind === "youtube" ? youtubeIdFromUrl(addYoutube) : null;
+    if (addKind === "youtube" && !ytId) {
+      setAddError(t("badYoutubeLink"));
+      return;
     }
+    if (addKind === "audio" && !addAudioUrl.trim()) {
+      setAddError(t("audioNeeded"));
+      return;
+    }
+    setAddError("");
+    setSavingItem(true);
+    try {
+      const result = await mutateCommunity<{ db?: unknown; error?: string }>({
+        ...(editingItemId
+          ? { action: "updateCollectionItem", itemId: editingItemId }
+          : { action: "addCollectionItem", musicianId: profile!.id }),
+        kind: addKind,
+        title: addTitle.trim(),
+        ...(addKind === "youtube" ? { youtubeId: ytId } : { audioSrc: addAudioUrl.trim() }),
+      });
+      if (!result.db) {
+        setAddError(result.error || t("collectionActionFailed"));
+        return;
+      }
+      closeItemForm();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : t("collectionActionFailed"));
+    } finally {
+      setSavingItem(false);
+    }
+  }
+
+  function closeItemForm() {
     setAddTitle("");
     setAddYoutube("");
     setAddAudioUrl("");
+    setAddError("");
+    setEditingItemId(null);
     setShowAddForm(false);
+  }
+
+  function startEditItem(item: (typeof collectionItems)[number]) {
+    setAddKind(item.kind === "youtube" ? "youtube" : "audio");
+    setAddTitle(item.title);
+    setAddYoutube(item.youtubeId ? `https://www.youtube.com/watch?v=${item.youtubeId}` : "");
+    setAddAudioUrl(item.audioSrc ?? "");
+    setAddError("");
+    setItemError(null);
+    setEditingItemId(item.id);
+    setShowAddForm(true);
+    requestAnimationFrame(() =>
+      document.getElementById("collection-form")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  }
+
+  async function removeItem(itemId: string) {
+    if (!window.confirm(t("deleteCollectionConfirm"))) return;
+    setRemovingItemId(itemId);
+    setItemError(null);
+    try {
+      const result = await mutateCommunity<{ db?: unknown; error?: string }>({
+        action: "deleteCollectionItem",
+        itemId,
+      });
+      if (!result.db) setItemError({ id: itemId, message: result.error || t("collectionActionFailed") });
+      else if (editingItemId === itemId) closeItemForm();
+    } catch (err) {
+      setItemError({ id: itemId, message: err instanceof Error ? err.message : t("collectionActionFailed") });
+    } finally {
+      setRemovingItemId(null);
+    }
   }
 
   return (
@@ -606,6 +658,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                       {collective("edit")}
                     </Link>
                   ) : null}
+                  {shareButton}
                 </div>
               ) : profile.id !== activeUserId ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -647,6 +700,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                     <MessageCircle className="size-4 text-primary" />
                     {t("openChatWindow")}
                   </Button>
+                  {shareButton}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
@@ -692,6 +746,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                       <span>{locale === "bn" ? "প্রাইভেট" : "Private"}</span>
                     </button>
                   </div>
+                  {shareButton}
                 </div>
               )}
             </div>
@@ -748,7 +803,13 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                 size="sm"
                 variant="secondary"
                 className="rounded-full"
-                onClick={() => setShowAddForm((v) => !v)}
+                onClick={() => {
+                  if (showAddForm && !editingItemId) closeItemForm();
+                  else {
+                    closeItemForm();
+                    setShowAddForm(true);
+                  }
+                }}
               >
                 <Plus className="size-4" />
                 {t("addToCollection")}
@@ -758,9 +819,16 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
 
           {canManage && showAddForm ? (
             <form
+              id="collection-form"
               onSubmit={(e) => void handleAddShowcase(e)}
               className="mt-4 rounded-xl border border-primary/40 bg-card p-5"
             >
+              {editingItemId ? (
+                <p className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-[#0B184D]">
+                  <Pencil className="size-3.5 text-primary" />
+                  {t("editCollectionTitle")}
+                </p>
+              ) : null}
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -851,12 +919,13 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => setShowAddForm(false)}
+                  onClick={closeItemForm}
                 >
                   {home("cancel")}
                 </Button>
-                <Button type="submit" size="sm">
-                  {t("saveCollectionItem")}
+                <Button type="submit" size="sm" disabled={savingItem || uploading}>
+                  {savingItem ? <Loader2 className="size-4 animate-spin" /> : null}
+                  {editingItemId ? t("updateCollectionItem") : t("saveCollectionItem")}
                 </Button>
               </div>
             </form>
@@ -905,6 +974,44 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                         {item.kind === "youtube" ? "YouTube" : "Audio"}
                       </span>
                     </div>
+                    {canManage ? (
+                      <div
+                        className={`flex items-center justify-end gap-1 border-t px-3 py-2 ${
+                          featured ? "border-white/10" : "border-border"
+                        }`}
+                      >
+                        {itemError?.id === item.id ? (
+                          <p role="alert" className="mr-auto text-xs font-medium text-[#FF2D7A]">
+                            {itemError.message}
+                          </p>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => startEditItem(item)}
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
+                            featured ? "text-white hover:bg-white/10" : "text-[#0B184D] hover:bg-[#E7F3FF]"
+                          }`}
+                        >
+                          <Pencil className="size-3.5" />
+                          {t("editCollectionItem")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={removingItemId === item.id}
+                          onClick={() => void removeItem(item.id)}
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold disabled:opacity-60 ${
+                            featured ? "text-[#FF8FB5] hover:bg-white/10" : "text-[#C2185B] hover:bg-[#FF2D7A]/10"
+                          }`}
+                        >
+                          {removingItemId === item.id ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="size-3.5" />
+                          )}
+                          {t("deleteCollectionItem")}
+                        </button>
+                      </div>
+                    ) : null}
                   </article>
                 );
               })}

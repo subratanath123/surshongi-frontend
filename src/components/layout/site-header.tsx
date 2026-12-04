@@ -9,7 +9,7 @@ import { GroupMenu } from "@/components/groups/group-menu";
 import { MessageAlerts } from "@/components/pwa/message-alerts";
 import { RequestsButton } from "@/components/layout/header-inbox";
 import { Link, usePathname } from "@/i18n/navigation";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdminUser } from "@/lib/admin";
 import { SessionSpinner } from "@/components/ui/session-spinner";
 import { setSessionUser, useCurrentUser, useSessionReady } from "@/lib/community-store";
 
@@ -38,7 +38,7 @@ export function SiteHeader() {
     setMenuOpen(false);
   }
 
-  const admin = user ? isAdminEmail(user.email) : false;
+  const admin = isAdminUser(user);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-white pt-[env(safe-area-inset-top)]">

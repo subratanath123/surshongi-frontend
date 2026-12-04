@@ -106,6 +106,8 @@ export type DbUser = Musician & {
   bkashNumber?: string;
   isPrivate?: boolean;
   profileCompleted: boolean;
+  /** Only sent for the signed-in person's own record. */
+  isAdmin?: boolean;
   /** Skills and genres this person wants at the top of the feed. */
   feedPreferences?: string[];
 };
