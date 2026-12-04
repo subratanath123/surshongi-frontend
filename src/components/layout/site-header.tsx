@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { CircleHelp, ClipboardList, LayoutGrid, LogOut, Scissors, UserRound, X } from "lucide-react";
+import { ChartColumn, CircleHelp, ClipboardList, LayoutGrid, LogOut, Scissors, UserRound, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HeaderSearch } from "@/components/layout/header-search";
 import { LanguageToggle } from "@/components/layout/language-toggle";
@@ -152,7 +152,7 @@ export function SiteHeader() {
                   {admin ? (
                     <Link href="/activity" onClick={closeMenu} className="flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f0f2f5]">
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#E7F3FF] text-[#0D8BFF]">
-                        <ClipboardList className="size-5" aria-hidden />
+                        <ChartColumn className="size-5" aria-hidden />
                       </span>
                       <span className="min-w-0">
                         <span className="block text-[15px] font-semibold text-[#0B184D]">{t("activity")}</span>

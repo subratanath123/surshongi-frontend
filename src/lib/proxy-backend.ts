@@ -14,6 +14,8 @@ export async function proxyBackend(request: Request, path: string) {
   if (accept) headers.set("accept", accept);
   const range = request.headers.get("range");
   if (range) headers.set("range", range);
+  const agent = request.headers.get("user-agent");
+  if (agent) headers.set("user-agent", agent);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const upstream = await fetch(target, {
