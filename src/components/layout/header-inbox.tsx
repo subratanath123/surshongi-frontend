@@ -171,6 +171,9 @@ export function NoticeRow({ notice, onOpen }: { notice: AppNotice; onOpen: () =>
     const post = db.posts.find((item) => item.id === notice.targetId);
     text = t.rich("loved", { name, title: post ? pick(locale, post.titleBn, post.title) : "", b: bold });
     if (post) href = `/u/${post.musicianId}`;
+  } else if (notice.kind === "eventGoing" || notice.kind === "eventComment") {
+    text = t.rich(notice.kind, { name, b: bold });
+    href = `/events/${notice.targetId}`;
   } else if (notice.kind === "inviteAccepted") {
     const group = db.users.find((person) => person.id === notice.targetId);
     text = t.rich("joined", { name, group: group ? pick(locale, group.nameBn, group.name) : "", b: bold });

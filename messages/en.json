@@ -27,7 +27,9 @@
     "noNotifications": "Nothing new yet. Follows, loves, and team news show up here.",
     "followed": "<b>{name}</b> started following you.",
     "loved": "<b>{name}</b> loved your post <b>{title}</b>.",
-    "joined": "<b>{name}</b> accepted your invite and joined <b>{group}</b>."
+    "joined": "<b>{name}</b> accepted your invite and joined <b>{group}</b>.",
+    "eventGoing": "<b>{name}</b> is going to your event.",
+    "eventComment": "<b>{name}</b> commented on your event."
   },
   "Nav": {
     "brand": "SurShongi",
@@ -192,7 +194,38 @@
     "search": "Search events",
     "next": "Next",
     "prev": "Previous",
-    "map": "Map"
+    "map": "Map",
+    "someone": "Someone",
+    "actionFailed": "That did not go through. Try again.",
+    "copied": "Link copied.",
+    "createdEvent": "Event",
+    "going": "Going",
+    "interested": "Interested",
+    "notGoing": "Can't go",
+    "goingCount": "{count} going",
+    "interestedCount": "{count} interested",
+    "commentsCount": "{count, plural, one {# comment} other {# comments}}",
+    "goingOne": "{name} is going",
+    "goingMany": "{name} and {count, plural, one {# other} other {# others}} are going",
+    "react": "React",
+    "reaction": {
+      "like": "Like",
+      "love": "Love",
+      "haha": "Haha",
+      "wow": "Wow",
+      "sad": "Sad",
+      "angry": "Angry"
+    },
+    "comment": "Comment",
+    "share": "Share",
+    "viewAll": "View all {count} comments",
+    "deleteComment": "Delete",
+    "writeComment": "Write a comment…",
+    "signInToJoin": "Sign in to comment",
+    "send": "Send",
+    "allEvents": "All events",
+    "searchButton": "Search",
+    "notFound": "This event is not available."
   },
   "Cover": {
     "pick": "Pick a template",
@@ -555,7 +588,12 @@
     "messageBtn": "Message",
     "followers": "followers",
     "views": "views",
-    "rating": "Rating"
+    "rating": "Rating",
+    "hireSubheading": "Book trusted players for your show, wedding or concert",
+    "studioSubheading": "Singers, producers and engineers for your next track",
+    "tileAvailable": "{count, plural, one {# artist} other {# artists}} available",
+    "tileBrowse": "Be the first to list",
+    "moreCount": "{count, number} more"
   },
   "Activity": {
     "title": "User activity",

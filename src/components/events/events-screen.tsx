@@ -1,56 +1,43 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { EventMap } from "@/components/events/event-map";
-import { EventPosts } from "@/components/events/nearby-events";
-import { MediaDrop, PhotoGridDrop } from "@/components/media/media-drop";
-import { RichTextField } from "@/components/media/rich-text";
+import { EventPost } from "@/components/events/event-post";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
-import { useActingAs } from "@/lib/acting-as";
-import { apiUrl } from "@/lib/api-base";
 import { SessionSpinner } from "@/components/ui/session-spinner";
-import { mutateCommunity, useCommunityStore, useCurrentUser } from "@/lib/community-store";
+import { Link } from "@/i18n/navigation";
+import { apiUrl } from "@/lib/api-base";
+import { useCurrentUser, useSessionReady } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
 
 export function EventsScreen() {
   const t = useTranslations("Events");
   const user = useCurrentUser();
-  const actingAs = useActingAs();
-  const { db, hydrated } = useCommunityStore();
-  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const ready = useSessionReady();
+  const [events, setEvents] = useState<LiveEvent[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<Array<string | null>>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [applied, setApplied] = useState("");
   const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [placeName, setPlaceName] = useState("");
-  const [when, setWhen] = useState("");
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [cover, setCover] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [uploadingCover, setUploadingCover] = useState(false);
-  const [uploadingPhotos, setUploadingPhotos] = useState(false);
-  const uploading = uploadingCover || uploadingPhotos;
-  const [reload, setReload] = useState(0);
+  const [located, setLocated] = useState(false);
 
   useEffect(() => {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
-      (pos) => setPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setPlace(null),
+      (pos) => {
+        setPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocated(true);
+      },
+      () => setLocated(true),
       { enableHighAccuracy: false, maximumAge: 120000, timeout: 4000 },
     );
   }, []);
 
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   useEffect(() => {
+    if (!located && navigator.geolocation) return;
     const params = new URLSearchParams({ limit: "10" });
     if (applied) params.set("q", applied);
     if (place) {
@@ -62,172 +49,144 @@ export function EventsScreen() {
     void fetch(apiUrl(`/community-events?${params}`), { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { events?: LiveEvent[]; next?: string | null } | null) => {
-        if (cancelled || !data) return;
-        setEvents(Array.isArray(data.events) ? data.events : []);
-        setNextCursor(data.next ?? null);
+        if (cancelled) return;
+        setEvents(Array.isArray(data?.events) ? data.events : []);
+        setNextCursor(data?.next ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setEvents([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [applied, place, cursor, reload]);
-
-  const hosts = db.users.filter(
-    (person) => person.ownerId === user?.id || (user && person.memberIds?.includes(user.id)),
-  );
-
-  async function publish(event: FormEvent) {
-    event.preventDefault();
-    if (!user) return;
-    if (!pin || !when) {
-      setError(t("pin"));
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      const result = await mutateCommunity<{ error?: string }>({
-        action: "createEvent",
-        hostId: actingAs || user.id,
-        title: title.trim(),
-        text: text.trim(),
-        placeName: placeName.trim(),
-        coverUrl: cover || undefined,
-        imageUrls: photos,
-        lat: pin.lat,
-        lng: pin.lng,
-        startsAt: new Date(when).toISOString(),
-      });
-      if (result.error) throw new Error(result.error);
-      setTitle("");
-      setText("");
-      setPlaceName("");
-      setWhen("");
-      setCover("");
-      setPhotos([]);
-      setCursor(null);
-      setPrevious([]);
-      setReload((value) => value + 1);
-    } catch (ex) {
-      setError(ex instanceof Error ? ex.message : t("empty"));
-    } finally {
-      setSaving(false);
-    }
-  }
+  }, [applied, place, cursor, located]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold text-[#0B184D]">{t("title")}</h1>
-        <Link href="/" className="text-sm font-semibold text-[#0D8BFF]">
-          SurShongi
-        </Link>
+    <div className="mx-auto max-w-2xl px-4 pt-6 pb-28">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold text-[#0B184D] sm:text-3xl">{t("title")}</h1>
+        {ready ? (
+          <Link
+            href={user ? "/events/new" : "/register"}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#0D8BFF] px-3.5 text-sm font-semibold whitespace-nowrap text-white"
+          >
+            <Plus className="size-4" aria-hidden />
+            {t("addShort")}
+          </Link>
+        ) : (
+          <span className="grid h-9 w-24 place-items-center">
+            <SessionSpinner />
+          </span>
+        )}
       </div>
-      {!hydrated ? (
-        <div className="mt-4 flex h-24 items-center justify-center rounded-2xl border border-border bg-white" role="status">
-          <SessionSpinner className="size-6" />
-        </div>
-      ) : user ? (
-        <form id="new" onSubmit={(event) => void publish(event)} className="mt-4 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-sm">
-          <h2 className="text-lg font-bold text-[#0B184D]">{t("create")}</h2>
-          <p className="text-sm text-muted-foreground">{t("who", { name: actingAs ? hosts.find((host) => host.id === actingAs)?.name ?? user.name : user.name })}</p>
-          <div>
-            <p className="text-xs font-semibold text-[#0B184D]">{t("cover")}</p>
-            <p className="mt-0.5 mb-2 text-xs text-muted-foreground">{t("coverHint")}</p>
-            <MediaDrop kind="image" value={cover} onChange={setCover} onBusy={setUploadingCover} label={t("coverButton")} />
-          </div>
-          <input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("name")} className="h-11 w-full rounded-lg border border-border px-3 text-sm" />
-          <RichTextField value={text} onChange={setText} rows={5} placeholder={t("about")} />
-          <div>
-            <p className="text-xs font-semibold text-[#0B184D]">{t("photos")}</p>
-            <p className="mt-0.5 mb-2 text-xs font-normal text-muted-foreground">{t("photosHint")}</p>
-            <PhotoGridDrop value={photos} onChange={setPhotos} onBusy={setUploadingPhotos} label={t("photosButton")} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-[#0B184D]">
-              {t("when")}
-              <input required type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
-            </label>
-            <label className="block text-xs font-semibold text-[#0B184D]">
-              {t("place")}
-              <input required value={placeName} onChange={(event) => setPlaceName(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border px-3 text-sm font-normal" />
-            </label>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("pin")}</p>
-          <EventMap lat={pin?.lat ?? place?.lat ?? null} lng={pin?.lng ?? place?.lng ?? null} onPick={(lat, lng) => setPin({ lat, lng })}
-            onPlace={(name) => setPlaceName((current) => current.trim() || name.slice(0, 120))}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                navigator.geolocation?.getCurrentPosition((pos) => {
-                  const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                  setPin(next);
-                  setPlace(next);
-                });
-              }}
-            >
-              {t("locate")}
-            </Button>
-            <Button type="submit" disabled={saving || uploading}>
-              {saving || uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              {t("publish")}
-            </Button>
-          </div>
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        </form>
-      ) : (
-        <p className="mt-4 text-sm text-muted-foreground">
-          <Link href="/register" className="font-semibold text-[#0D8BFF]">{t("signIn")}</Link>
-        </p>
-      )}
+
       <form
-        className="mt-4 flex gap-2"
+        role="search"
+        className="mt-4 flex h-11 items-center gap-2 rounded-full border border-border bg-white pr-1 pl-4 focus-within:border-[#0D8BFF]"
         onSubmit={(event) => {
           event.preventDefault();
           setPrevious([]);
           setCursor(null);
+          setEvents(null);
           setApplied(query.trim());
         }}
       >
+        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("search")}
-          className="h-11 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm outline-none focus-visible:border-[#0D8BFF]"
+          aria-label={t("search")}
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
-        <Button type="submit">{t("search")}</Button>
+        <button type="submit" className="h-9 shrink-0 rounded-full bg-[#0D8BFF] px-4 text-sm font-semibold text-white">
+          {t("searchButton")}
+        </button>
       </form>
-      <div className="mt-4">
-        {events.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> : <EventPosts events={events} />}
+
+      <div className="mt-4 space-y-4">
+        {events === null ? (
+          <div className="grid h-40 place-items-center rounded-2xl border border-border bg-white" role="status">
+            <SessionSpinner className="size-6" />
+          </div>
+        ) : events.length === 0 ? (
+          <p className="rounded-2xl border border-border bg-white p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
+        ) : (
+          events.map((event) => <EventPost key={event.id} event={event} />)
+        )}
       </div>
-      <div className="mt-4 flex gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={previous.length === 0}
-          onClick={() => {
-            const stack = [...previous];
-            const prev = stack.pop() ?? null;
-            setPrevious(stack);
-            setCursor(prev);
-          }}
-        >
-          {t("prev")}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={!nextCursor}
-          onClick={() => {
-            if (!nextCursor) return;
-            setPrevious((stack) => [...stack, cursor]);
-            setCursor(nextCursor);
-          }}
-        >
-          {t("next")}
-        </Button>
+
+      {previous.length > 0 || nextCursor ? (
+        <div className="mt-4 flex justify-between gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={previous.length === 0}
+            onClick={() => {
+              const stack = [...previous];
+              const prev = stack.pop() ?? null;
+              setPrevious(stack);
+              setEvents(null);
+              setCursor(prev);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            {t("prev")}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!nextCursor}
+            onClick={() => {
+              if (!nextCursor) return;
+              setPrevious((stack) => [...stack, cursor]);
+              setEvents(null);
+              setCursor(nextCursor);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            {t("next")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function EventDetailScreen({ eventId }: { eventId: string }) {
+  const t = useTranslations("Events");
+  const [event, setEvent] = useState<LiveEvent | null | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(apiUrl(`/community-events?id=${encodeURIComponent(eventId)}`), { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { events?: LiveEvent[] } | null) => {
+        if (!cancelled) setEvent(data?.events?.[0] ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setEvent(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 pt-6 pb-28">
+      <Link href="/events" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0D8BFF]">
+        ← {t("allEvents")}
+      </Link>
+      <div className="mt-3">
+        {event === undefined ? (
+          <div className="grid h-60 place-items-center rounded-2xl border border-border bg-white" role="status">
+            <SessionSpinner className="size-6" />
+          </div>
+        ) : event === null ? (
+          <p className="rounded-2xl border border-border bg-white p-6 text-center text-sm text-muted-foreground">{t("notFound")}</p>
+        ) : (
+          <EventPost event={event} expanded />
+        )}
       </div>
     </div>
   );

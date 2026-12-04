@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, MapPin, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { RichText } from "@/components/media/rich-text";
 import { Link } from "@/i18n/navigation";
 import { apiUrl } from "@/lib/api-base";
 import { SessionSpinner } from "@/components/ui/session-spinner";
 import { useCurrentUser, useSessionReady } from "@/lib/community-store";
 import type { LiveEvent } from "@/lib/db-types";
 
-function whenLabel(iso: string, locale: string) {
+export function whenLabel(iso: string, locale: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
@@ -31,7 +30,10 @@ export function EventCards({ events }: { events: LiveEvent[] }) {
         <li key={event.id} className="relative h-44 w-64 shrink-0 overflow-hidden rounded-xl border border-border bg-[#0B184D] shadow-sm">
           <EventFace event={event} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/25 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end space-y-1 p-3 text-white">
+          <Link
+            href={`/events/${event.id}`}
+            className="relative flex h-full flex-col justify-end space-y-1 p-3 text-white outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[#0D8BFF] focus-visible:ring-inset"
+          >
             <p className="text-xs font-semibold">{whenLabel(event.startsAt, locale)}</p>
             <p className="line-clamp-2 text-sm font-semibold">{event.title}</p>
             <p className="flex items-center gap-1 text-xs text-white/85">
@@ -41,7 +43,7 @@ export function EventCards({ events }: { events: LiveEvent[] }) {
             {typeof event.distanceKm === "number" ? (
               <p className="text-xs text-white/80">{t("km", { km: event.distanceKm })}</p>
             ) : null}
-          </div>
+          </Link>
         </li>
       ))}
     </ul>
@@ -52,51 +54,11 @@ function mapSrc(event: LiveEvent) {
   return `https://www.openstreetmap.org/export/embed.html?bbox=${event.lng - 0.02}%2C${event.lat - 0.015}%2C${event.lng + 0.02}%2C${event.lat + 0.015}&layer=mapnik&marker=${event.lat}%2C${event.lng}`;
 }
 
-function EventFace({ event }: { event: LiveEvent }) {
+export function EventFace({ event }: { event: LiveEvent }) {
   if (event.coverUrl) {
     return <img src={event.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />;
   }
-  return <iframe title={event.placeName} className="absolute inset-0 h-full w-full border-0" src={mapSrc(event)} />;
-}
-
-export function EventPosts({ events }: { events: LiveEvent[] }) {
-  const locale = useLocale();
-  if (events.length === 0) return null;
-  return (
-    <ul className="space-y-4">
-      {events.map((event) => (
-        <li key={event.id} className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-          <div className="relative h-52 bg-[#0B184D]">
-            <EventFace event={event} />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B184D] via-[#0B184D]/20 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 space-y-1 p-4 text-white">
-              <p className="text-xs font-semibold">{whenLabel(event.startsAt, locale)}</p>
-              <h3 className="text-xl font-bold">{event.title}</h3>
-              <p className="flex items-center gap-1 text-sm text-white/85">
-                <MapPin className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{event.placeName}</span>
-              </p>
-            </div>
-          </div>
-          {event.text ? <RichText text={event.text} className="space-y-1 px-4 py-3 text-sm text-[#222325]" /> : null}
-          {event.imageUrls && event.imageUrls.length > 0 ? (
-            <ul className={`grid gap-1 ${event.imageUrls.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-              {event.imageUrls.map((src, index, all) => (
-                <li
-                  key={src}
-                  className={`overflow-hidden bg-[#f0f2f5] ${
-                    all.length === 1 ? "aspect-[16/10]" : all.length % 2 === 1 && index === 0 ? "col-span-2 aspect-[16/9]" : "aspect-square"
-                  }`}
-                >
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
+  return <iframe title={event.placeName} tabIndex={-1} className="pointer-events-none absolute inset-0 h-full w-full border-0" src={mapSrc(event)} />;
 }
 
 export function NearbyEvents() {
@@ -141,7 +103,7 @@ export function NearbyEvents() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {ready ? (
             <Link
-              href={user ? "/events#new" : "/register"}
+              href={user ? "/events/new" : "/register"}
               className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0D8BFF] px-3 text-[13px] font-semibold whitespace-nowrap text-white sm:h-9 sm:px-3.5 sm:text-sm"
             >
               <Plus className="size-4" aria-hidden />

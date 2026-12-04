@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   ChevronDown,
   Globe,
   Heart,
@@ -182,31 +183,52 @@ function CategoryCard({
   tile,
   pressed,
   label,
+  count,
   onPick,
 }: {
   tile: CategoryTile;
   pressed: boolean;
   label: string;
+  count: number;
   onPick: () => void;
 }) {
+  const t = useTranslations("Home");
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onPick}
-      className={`relative aspect-[16/10] overflow-hidden rounded-xl ${
+      className={`group relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#0B184D] text-left shadow-sm ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#0B184D]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D8BFF] focus-visible:ring-offset-2 sm:aspect-[16/11] ${
         pressed ? "ring-2 ring-[#0D8BFF] ring-offset-2" : ""
       }`}
     >
       <img
         src={tile.image}
         alt=""
-        className="absolute inset-0 h-full w-full object-cover"
+        loading="lazy"
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         style={{ objectPosition: tile.position }}
       />
-      <span className="absolute inset-0 bg-black/40" />
-      <span className="relative flex h-full items-center justify-center px-3 text-center text-sm font-bold text-white sm:text-base">
-        {label}
+      <span className="absolute inset-0 bg-gradient-to-t from-[#0B184D]/95 via-[#0B184D]/35 to-transparent transition-opacity duration-300 group-hover:opacity-90" />
+      <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 sm:p-4">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold leading-snug text-white drop-shadow sm:text-base">
+            {label}
+          </span>
+          <span className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-white/80 sm:text-xs">
+            {count > 0 ? (
+              <>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                {t("tileAvailable", { count })}
+              </>
+            ) : (
+              t("tileBrowse")
+            )}
+          </span>
+        </span>
+        <span className="hidden h-8 w-8 shrink-0 place-items-center sm:grid rounded-full bg-white/15 text-white backdrop-blur-sm transition duration-300 group-hover:bg-[#0D8BFF] group-hover:translate-x-0.5">
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </span>
       </span>
     </button>
   );
@@ -214,16 +236,20 @@ function CategoryCard({
 
 function CategoryBand({
   title,
+  subtitle,
   tiles,
   service,
   label,
+  counts,
   onPick,
   sectionId,
 }: {
   title: string;
+  subtitle: string;
   tiles: CategoryTile[];
   service: ServiceId | null;
   label: (id: ServiceId) => string;
+  counts: Partial<Record<ServiceId, number>>;
   onPick: (id: ServiceId) => void;
   sectionId?: string;
 }) {
@@ -231,21 +257,40 @@ function CategoryBand({
   const [open, setOpen] = useState(false);
   const preview = tiles.slice(0, 4);
   const rest = tiles.slice(4);
+  const card = (tile: CategoryTile) => (
+    <CategoryCard
+      key={tile.id}
+      tile={tile}
+      pressed={service === tile.id}
+      label={label(tile.id)}
+      count={counts[tile.id] ?? 0}
+      onPick={() => onPick(tile.id)}
+    />
+  );
 
   return (
-    <section id={sectionId} className="mt-6 scroll-mt-24">
-      <h2 className="text-sm font-semibold text-[#0B184D]">{title}</h2>
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {preview.map((tile) => (
-          <CategoryCard
-            key={tile.id}
-            tile={tile}
-            pressed={service === tile.id}
-            label={label(tile.id)}
-            onPick={() => onPick(tile.id)}
-          />
-        ))}
+    <section id={sectionId} className="mt-8 scroll-mt-24 first:mt-4">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-[#0B184D] sm:text-xl">
+            <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#7A00FF] to-[#FF2D7A]" aria-hidden />
+            {title}
+          </h2>
+          <p className="mt-0.5 pl-3 text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
+        </div>
+        {rest.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-semibold text-[#0D8BFF] transition-colors hover:border-[#0D8BFF] sm:text-sm"
+          >
+            {open ? t("seeLess") : t("moreCount", { count: rest.length })}
+            <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        ) : null}
       </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">{preview.map(card)}</div>
       {rest.length > 0 ? (
         <div
           className={`grid transition-[grid-template-rows] duration-500 ease-out ${
@@ -253,29 +298,9 @@ function CategoryBand({
           }`}
         >
           <div className="overflow-hidden">
-            <div className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
-              {rest.map((tile) => (
-                <CategoryCard
-                  key={tile.id}
-                  tile={tile}
-                  pressed={service === tile.id}
-                  label={label(tile.id)}
-                  onPick={() => onPick(tile.id)}
-                />
-              ))}
-            </div>
+            <div className="grid grid-cols-2 gap-3 pb-1 pt-3 sm:grid-cols-4 sm:gap-4">{rest.map(card)}</div>
           </div>
         </div>
-      ) : null}
-      {rest.length > 0 ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((current) => !current)}
-          className="mt-3 w-full rounded-lg border border-border bg-white py-2 text-sm font-semibold text-[#0B184D] transition-colors hover:border-[#0D8BFF] hover:text-[#0D8BFF]"
-        >
-          {open ? t("seeLess") : t("seeMore")}
-        </button>
       ) : null}
     </section>
   );
@@ -432,6 +457,22 @@ export function HomeFeed() {
       return true;
     });
   }, [activeUserId, db.users, filter, myFollows, service]);
+
+  const tileCounts = useMemo(() => {
+    const counts: Partial<Record<ServiceId, number>> = {};
+    for (const person of db.users) {
+      if (!person.profileCompleted || person.isPrivate) continue;
+      if (activeUserId && person.id === activeUserId) continue;
+      const kind = accountKindOf(person);
+      const instruments = [...person.instruments, ...person.instrumentsBn];
+      for (const tile of categoryTiles) {
+        if (tileMatches(tile, person.roles, instruments, "", person.gender, kind)) {
+          counts[tile.id] = (counts[tile.id] ?? 0) + 1;
+        }
+      }
+    }
+    return counts;
+  }, [activeUserId, db.users]);
 
   const searchActive = searchingVector || vectorHits !== null;
 
@@ -684,16 +725,20 @@ export function HomeFeed() {
               <CategoryBand
                 sectionId="hire"
                 title={t("hireHeading")}
+                subtitle={t("hireSubheading")}
                 tiles={categoryTiles.filter((tile) => tile.group === "hire")}
                 service={service}
                 label={(id) => t(`services.${id}`)}
+                counts={tileCounts}
                 onPick={pickService}
               />
               <CategoryBand
                 title={t("studioHeading")}
+                subtitle={t("studioSubheading")}
                 tiles={categoryTiles.filter((tile) => tile.group === "studio")}
                 service={service}
                 label={(id) => t(`services.${id}`)}
+                counts={tileCounts}
                 onPick={pickService}
               />
             </>

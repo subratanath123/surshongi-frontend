@@ -27,7 +27,9 @@
     "noNotifications": "এখনো নতুন কিছু নেই। ফলো, ভালোবাসা আর টিমের খবর এখানে আসবে।",
     "followed": "<b>{name}</b> তোমাকে ফলো করা শুরু করেছে।",
     "loved": "<b>{name}</b> তোমার পোস্ট <b>{title}</b> ভালোবেসেছে।",
-    "joined": "<b>{name}</b> তোমার ডাক গ্রহণ করে <b>{group}</b>-এ যোগ দিয়েছে।"
+    "joined": "<b>{name}</b> তোমার ডাক গ্রহণ করে <b>{group}</b>-এ যোগ দিয়েছে।",
+    "eventGoing": "<b>{name}</b> তোমার অনুষ্ঠানে যাচ্ছে।",
+    "eventComment": "<b>{name}</b> তোমার অনুষ্ঠানে মন্তব্য করেছে।"
   },
   "Nav": {
     "brand": "সুরসঙ্গী",
@@ -192,7 +194,38 @@
     "search": "অনুষ্ঠান খোঁজো",
     "next": "পরের",
     "prev": "আগের",
-    "map": "ম্যাপ"
+    "map": "ম্যাপ",
+    "someone": "কেউ একজন",
+    "actionFailed": "হয়নি। আবার চেষ্টা করো।",
+    "copied": "লিংক কপি হয়েছে।",
+    "createdEvent": "অনুষ্ঠান",
+    "going": "যাচ্ছি",
+    "interested": "আগ্রহী",
+    "notGoing": "যেতে পারব না",
+    "goingCount": "{count, number} জন যাচ্ছে",
+    "interestedCount": "{count, number} জন আগ্রহী",
+    "commentsCount": "{count, number}টি মন্তব্য",
+    "goingOne": "{name} যাচ্ছে",
+    "goingMany": "{name} এবং আরও {count, number} জন যাচ্ছে",
+    "react": "রিঅ্যাক্ট",
+    "reaction": {
+      "like": "লাইক",
+      "love": "ভালোবাসা",
+      "haha": "হাহা",
+      "wow": "ওয়াও",
+      "sad": "দুঃখ",
+      "angry": "রাগ"
+    },
+    "comment": "মন্তব্য",
+    "share": "শেয়ার",
+    "viewAll": "সব {count, number}টি মন্তব্য দেখো",
+    "deleteComment": "মুছে ফেলো",
+    "writeComment": "মন্তব্য লেখো…",
+    "signInToJoin": "মন্তব্য করতে সাইন ইন করো",
+    "send": "পাঠাও",
+    "allEvents": "সব অনুষ্ঠান",
+    "searchButton": "খোঁজো",
+    "notFound": "এই অনুষ্ঠানটি আর নেই।"
   },
   "Cover": {
     "pick": "একটি টেমপ্লেট বাছাই করো",
@@ -555,7 +588,12 @@
     "messageBtn": "মেসেজ",
     "followers": "অনুসারী",
     "views": "বার দেখা",
-    "rating": "রেটিং"
+    "rating": "রেটিং",
+    "hireSubheading": "শো, বিয়ে বা কনসার্টের জন্য ভরসার বাদক খুঁজে নাও",
+    "studioSubheading": "তোমার পরের গানের জন্য কণ্ঠ, প্রযোজক ও ইঞ্জিনিয়ার",
+    "tileAvailable": "{count, number} জন শিল্পী আছেন",
+    "tileBrowse": "প্রথম শিল্পী হও",
+    "moreCount": "আরও {count, number}টি"
   },
   "Activity": {
     "title": "ব্যবহারকারীর কার্যকলাপ",

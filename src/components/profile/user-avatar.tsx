@@ -46,7 +46,7 @@ export function UserAvatar({
           alt={name}
           referrerPolicy="no-referrer"
           onError={() => setFailedSrc(src ?? null)}
-          className="size-full rounded-full object-cover"
+          className="absolute inset-0 size-full rounded-full object-cover"
         />
       ) : (
         <span

@@ -123,8 +123,23 @@ export type LiveEvent = {
   startsAt: string;
   createdAt: string;
   distanceKm?: number;
-  host?: { id: string; name: string; nameBn?: string; avatarUrl?: string; accountKind?: string };
+  host?: EventPerson;
+  goingIds?: string[];
+  interestedIds?: string[];
+  notGoingIds?: string[];
+  reactions?: { userId: string; type: EventReaction }[];
+  comments?: EventComment[];
+  /** Short profiles for the host, commenters, and the first people going. */
+  people?: Record<string, EventPerson>;
 };
+
+export type EventPerson = { id: string; name: string; nameBn?: string; avatarUrl?: string; accountKind?: string };
+
+export type EventReaction = "like" | "love" | "haha" | "wow" | "sad" | "angry";
+
+export type EventRsvp = "going" | "interested" | "notGoing";
+
+export type EventComment = { id: string; eventId: string; userId: string; text: string; createdAt: string };
 
 export type CommunityDatabase = {
   users: DbUser[];
@@ -142,7 +157,7 @@ export type CommunityDatabase = {
 export type AppNotice = {
   id: string;
   userId: string;
-  kind: "follow" | "love" | "inviteAccepted";
+  kind: "follow" | "love" | "inviteAccepted" | "eventGoing" | "eventComment";
   actorId: string;
   targetId: string;
   createdAt: string;
