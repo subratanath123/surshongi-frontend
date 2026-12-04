@@ -231,8 +231,8 @@ function ProfileWizard({
       if (kind !== "musician" && kind !== "agency" && kind !== "member") e.kind = t("errKind");
       if (!name.trim()) e.name = t("errName");
       if (!city.trim()) e.city = t("errCity");
-      if (bio.trim().length < PROFILE_BIO_MIN) {
-        e.bio = t(kind === "member" ? "errBioMember" : kind === "agency" ? "errBioAgency" : "errBio", {
+      if (kind !== "member" && bio.trim().length < PROFILE_BIO_MIN) {
+        e.bio = t(kind === "agency" ? "errBioAgency" : "errBio", {
           min: PROFILE_BIO_MIN,
         });
       }
@@ -578,13 +578,17 @@ function ProfileWizard({
               </div>
               <Field
                 label={kind === "agency" ? t("agencyBio") : kind === "member" ? t("memberBio") : t("bio")}
-                required
+                required={kind !== "member"}
                 error={errors.bio}
                 htmlFor="reg-bio"
-                hint={t("bioCount", {
-                  count: formatNumber(bio.trim().length, locale),
-                  min: formatNumber(PROFILE_BIO_MIN, locale),
-                })}
+                hint={
+                  kind === "member"
+                    ? t("optional")
+                    : t("bioCount", {
+                        count: formatNumber(bio.trim().length, locale),
+                        min: formatNumber(PROFILE_BIO_MIN, locale),
+                      })
+                }
               >
                 <textarea
                   id="reg-bio"
@@ -1008,7 +1012,7 @@ function ProfileWizard({
                       ? "🌐 পাবলিক"
                       : "🌐 Public"}
                 </p>
-                <p className="mt-1 line-clamp-3">{bio}</p>
+                {bio.trim() ? <p className="mt-1 line-clamp-3">{bio}</p> : null}
               </ReviewRow>
               {activeSteps.includes("skills") ? (
               <ReviewRow title={t("step_skills")} onEdit={() => goTo(activeSteps.indexOf("skills"))}>
