@@ -9,7 +9,7 @@ import { ChipInput } from "@/components/register/register-form";
 import { SessionSpinner } from "@/components/ui/session-spinner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { setActingAs, useActingAs } from "@/lib/acting-as";
-import { mutateCommunity, uploadAudioFile, useCommunityStore, useCurrentUser } from "@/lib/community-store";
+import { mutateCommunity, uploadAudioFile, UploadError, useCommunityStore, useCurrentUser } from "@/lib/community-store";
 import type { DbUser } from "@/lib/db-types";
 
 type Kind = "group" | "agency";
@@ -41,11 +41,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Field({ label, hint, error, htmlFor, children }: { label: string; hint?: string; error?: string; htmlFor?: string; children: ReactNode }) {
+function Field({
+  label,
+  hint,
+  error,
+  htmlFor,
+  required,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  htmlFor?: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div>
       <label htmlFor={htmlFor} className="text-sm font-semibold text-[#0B184D]">
         {label}
+        {required ? (
+          <span className="ml-0.5 text-destructive" aria-hidden>
+            *
+          </span>
+        ) : null}
       </label>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       <div className="mt-1.5">{children}</div>
@@ -75,6 +94,8 @@ function GroupFormBody({ group }: { group?: DbUser }) {
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
+  const [avatarError, setAvatarError] = useState("");
+  const upload = useTranslations("Upload");
 
   const lists = suggestions[locale === "bn" ? "bn" : "en"];
   const agency = kind === "agency";
@@ -92,11 +113,11 @@ function GroupFormBody({ group }: { group?: DbUser }) {
   async function pickAvatar(file: File | undefined) {
     if (!file) return;
     setUploadingAvatar(true);
-    setError("");
+    setAvatarError("");
     try {
       setAvatarUrl((await uploadAudioFile(file)).url);
-    } catch {
-      setError(t("errPicture"));
+    } catch (err) {
+      setAvatarError(err instanceof UploadError && err.tooLarge ? upload("tooLarge") : upload("photoFailed"));
     } finally {
       setUploadingAvatar(false);
     }
@@ -185,7 +206,7 @@ function GroupFormBody({ group }: { group?: DbUser }) {
       </Section>
 
       <Section title={t("sectionPhotos")}>
-        <Field label={t("picture")} hint={t("pictureHint")} error={shown("avatar")}>
+        <Field label={t("picture")} hint={t("pictureHint")} error={avatarError || shown("avatar")} required>
           <div className="flex items-center gap-4">
             <span className="relative">
               <UserAvatar src={avatarUrl || undefined} name={name || "?"} className="size-20" textClassName="text-2xl" />
@@ -219,14 +240,14 @@ function GroupFormBody({ group }: { group?: DbUser }) {
 
       <Section title={t("sectionBasics")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("name")} error={shown("name")} htmlFor="group-name">
+          <Field label={t("name")} error={shown("name")} htmlFor="group-name" required>
             <input id="group-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("namePlaceholder")} maxLength={80} className={`${inputClass} ${shown("name") ? "border-destructive/70" : "border-border"}`} />
           </Field>
-          <Field label={t("city")} error={shown("city")} htmlFor="group-city">
+          <Field label={t("city")} error={shown("city")} htmlFor="group-city" required>
             <input id="group-city" value={city} onChange={(event) => setCity(event.target.value)} placeholder={t("cityPlaceholder")} maxLength={60} className={`${inputClass} ${shown("city") ? "border-destructive/70" : "border-border"}`} />
           </Field>
         </div>
-        <Field label={agency ? t("aboutAgency") : t("aboutGroup")} error={shown("bio")} htmlFor="group-bio">
+        <Field label={agency ? t("aboutAgency") : t("aboutGroup")} error={shown("bio")} htmlFor="group-bio" required>
           <textarea
             id="group-bio"
             value={bio}
@@ -241,10 +262,10 @@ function GroupFormBody({ group }: { group?: DbUser }) {
       </Section>
 
       <Section title={t("sectionSkills")}>
-        <Field label={agency ? t("skillsAgency") : t("skillsGroup")} error={shown("skills")} htmlFor="group-skills">
+        <Field label={agency ? t("skillsAgency") : t("skillsGroup")} error={shown("skills")} htmlFor="group-skills" required>
           <ChipInput id="group-skills" values={skills} onChange={setSkills} suggestions={agency ? lists.agencySkills : lists.groupSkills} placeholder={t("chipHint")} invalid={Boolean(shown("skills"))} />
         </Field>
-        <Field label={agency ? t("stylesAgency") : t("stylesGroup")} error={shown("styles")} htmlFor="group-styles">
+        <Field label={agency ? t("stylesAgency") : t("stylesGroup")} error={shown("styles")} htmlFor="group-styles" required>
           <ChipInput id="group-styles" values={styles} onChange={setStyles} suggestions={agency ? lists.agencyStyles : lists.groupStyles} placeholder={t("chipHint")} invalid={Boolean(shown("styles"))} />
         </Field>
         <Field label={t("price")} hint={t("priceHint")} htmlFor="group-price">

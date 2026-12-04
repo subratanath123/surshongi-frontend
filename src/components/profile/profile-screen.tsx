@@ -49,6 +49,7 @@ import {
   mutateCommunity,
   openChatWindow,
   uploadAudioFile,
+  UploadError,
   useCommunityStore,
   useCurrentUser,
   useFollowBusy,
@@ -77,6 +78,10 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const [uploading, setUploading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const uploadText = useTranslations("Upload");
+  const photoErrorText = (err: unknown) =>
+    err instanceof UploadError && err.tooLarge ? uploadText("tooLarge") : uploadText("photoFailed");
   const [selfieOpen, setSelfieOpen] = useState(false);
   const [repositioningCover, setRepositioningCover] = useState(false);
   const [coverMenu, setCoverMenu] = useState<"closed" | "source" | "templates">("closed");
@@ -295,6 +300,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
     setCoverMenu("closed");
     if (!file || !canManage) return;
     setUploadingCover(true);
+    setPhotoError("");
     try {
       const up = await uploadAudioFile(file);
       await mutateCommunity({
@@ -304,6 +310,8 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
         coverPositionY: 50,
       });
       setDraftCoverPosY(50);
+    } catch (err) {
+      setPhotoError(photoErrorText(err));
     } finally {
       setUploadingCover(false);
     }
@@ -312,6 +320,7 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   async function handleAvatarUpload(file: File | undefined) {
     if (!file || !managesGroup) return;
     setUploadingAvatar(true);
+    setPhotoError("");
     try {
       const up = await uploadAudioFile(file);
       await mutateCommunity({
@@ -319,6 +328,8 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
         userId: profile!.id,
         avatarUrl: up.url,
       });
+    } catch (err) {
+      setPhotoError(photoErrorText(err));
     } finally {
       setUploadingAvatar(false);
     }
@@ -531,7 +542,11 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                         accept="image/*"
                         className="sr-only"
                         disabled={uploadingAvatar}
-                        onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          void handleAvatarUpload(file);
+                        }}
                       />
                     </label>
                   ) : null}
@@ -547,6 +562,11 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
                     {profile.selfieVerified ? <VerifiedMark label={t("selfieVerified")} className="size-8" /> : null}
                   </h1>
                   <ProfileLinks profile={profile} isOwner={isOwner} />
+                  {photoError ? (
+                    <p role="alert" className="mt-2 text-sm font-medium text-destructive">
+                      {photoError}
+                    </p>
+                  ) : null}
                   {isOwner ? (
                     <div className="mt-3">
                       <button

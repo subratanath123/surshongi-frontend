@@ -156,7 +156,9 @@
     "failed": "Upload failed. Tap to try again.",
     "retry": "Try again",
     "remove": "Remove",
-    "audioReady": "Audio attached"
+    "audioReady": "Audio attached",
+    "tooLarge": "This file is too large. Use one under 60 MB.",
+    "photoFailed": "The photo did not upload. Check your connection and try again."
   },
   "Events": {
     "nearby": "Nearby events",

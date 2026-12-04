@@ -29,6 +29,7 @@ import {
   mutateCommunity,
   setSessionUser,
   uploadAudioFile,
+  UploadError,
   useCommunityStore,
   useCurrentUser,
 } from "@/lib/community-store";
@@ -152,6 +153,7 @@ function ProfileWizard({
   existingShowcaseCount: number;
 }) {
   const t = useTranslations("Register");
+  const uploadText = useTranslations("Upload");
   const home = useTranslations("Home");
   const coverT = useTranslations("Cover");
   const locale = useLocale();
@@ -298,8 +300,9 @@ function ProfileWizard({
         if (!audioTitle.trim()) setAudioTitle(up.name.replace(/\.[^.]+$/, ""));
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      setSubmitError(message && message !== "Upload failed" ? message : t("uploadFailed"));
+      if (err instanceof UploadError && err.tooLarge) setSubmitError(uploadText("tooLarge"));
+      else if (field === "audio") setSubmitError(t("uploadFailed"));
+      else setSubmitError(uploadText("photoFailed"));
     } finally {
       setUploadingField(null);
     }
@@ -839,6 +842,9 @@ function ProfileWizard({
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-medium hover:border-primary">
                     <Camera className="size-3.5 text-primary" />
                     {uploadingField === "avatar" ? t("uploading") : t("profilePhotoLabel")}
+                    {kind !== "member" && uploadingField !== "avatar" ? (
+                      <span className="text-destructive" aria-hidden>*</span>
+                    ) : null}
                     <input
                       type="file"
                       accept="image/*"
@@ -850,8 +856,12 @@ function ProfileWizard({
               </div>
               <ul className="space-y-1.5 text-xs text-muted-foreground">
                 <li>
-                  <span className="font-medium text-foreground">{t("profilePhotoLabel")}</span> ·{" "}
-                  {t("required")} — {t("avatarHint")}
+                  <span className="font-medium text-foreground">
+                    {t("profilePhotoLabel")}
+                    {kind !== "member" ? <span className="text-destructive" aria-hidden>*</span> : null}
+                  </span>{" "}
+                  ·{" "}
+                  {kind !== "member" ? t("required") : t("optional")} — {t("avatarHint")}
                 </li>
                 <li>
                   <span className="font-medium text-foreground">{t("coverPhotoLabel")}</span> ·{" "}
@@ -1097,7 +1107,7 @@ function Field({
     <div>
       <label htmlFor={htmlFor} className="mb-2 flex items-center gap-1 text-sm font-medium">
         {label}
-        {required ? <span className="text-primary">*</span> : null}
+        {required ? <span className="text-destructive" aria-hidden>*</span> : null}
       </label>
       {children}
       {error ? (

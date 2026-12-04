@@ -126,6 +126,17 @@ export function FacebookChatDock() {
       .sort((a, b) => b.lastMessage.createdAt.localeCompare(a.lastMessage.createdAt));
   }, [db.messages, db.orders, db.users, activeUserId]);
 
+  const unreadByPeer = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!activeUserId) return counts;
+    for (const msg of db.messages) {
+      if (msg.toId !== activeUserId || msg.fromId === activeUserId || msg.readAt) continue;
+      counts.set(msg.fromId, (counts.get(msg.fromId) ?? 0) + 1);
+    }
+    return counts;
+  }, [db.messages, activeUserId]);
+  const unreadChats = unreadByPeer.size;
+
   if (actingAs || !activeUserId) {
     if (actingAs) return null;
     return (
@@ -215,6 +226,7 @@ export function FacebookChatDock() {
               <ul className="mt-2.5 max-h-72 space-y-1.5 overflow-y-auto">
                 {conversationPeers.map(({ user: u, lastMessage }) => {
                   const uName = pick(locale, u.nameBn, u.name);
+                  const unread = unreadByPeer.get(u.id) ?? 0;
                   return (
                     <li key={u.id}>
                       <button
@@ -229,13 +241,18 @@ export function FacebookChatDock() {
                           {uName.slice(0, 1)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-foreground">
+                          <span className={`block truncate text-sm text-foreground ${unread ? "font-bold" : "font-medium"}`}>
                             {uName}
                           </span>
-                          <span className="block truncate text-xs text-muted-foreground">
+                          <span className={`block truncate text-xs ${unread ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                             {lastMessage.text}
                           </span>
                         </span>
+                        {unread ? (
+                          <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[#FF2D7A] px-1.5 text-[11px] font-bold text-white">
+                            {unread > 9 ? "9+" : unread}
+                          </span>
+                        ) : null}
                       </button>
                     </li>
                   );
@@ -248,14 +265,19 @@ export function FacebookChatDock() {
         <button
           type="button"
           onClick={() => setLauncherOpen((v) => !v)}
-          aria-label={t("chatHeading")}
-          className="inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-[#ff5500]/25 sm:h-12 sm:w-auto sm:gap-2.5 sm:px-5"
+          aria-label={unreadChats ? `${t("chatHeading")} (${unreadChats})` : t("chatHeading")}
+          className="relative inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-[#ff5500]/25 sm:h-12 sm:w-auto sm:gap-2.5 sm:px-5"
         >
           <MessageCircle className="size-5 sm:size-4" />
           <span className="hidden text-sm font-semibold sm:inline">
             {t("chatHeading")}
             {conversationPeers.length > 0 ? ` (${conversationPeers.length})` : ""}
           </span>
+          {unreadChats ? (
+            <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#FF2D7A] px-1.5 text-[11px] font-bold text-white ring-2 ring-white">
+              {unreadChats > 9 ? "9+" : unreadChats}
+            </span>
+          ) : null}
         </button>
       </div>
     </div>

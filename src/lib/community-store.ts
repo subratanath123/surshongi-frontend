@@ -39,7 +39,6 @@ let state: ClientStoreState = {
 };
 
 let lastDbJson = "";
-let knownMessageIds = new Set<string>();
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let pollingInFlight = false;
 
@@ -51,48 +50,15 @@ function emit() {
   }
 }
 
-function applyIncomingDatabase(nextDb: CommunityDatabase, isInitial = false) {
+function applyIncomingDatabase(nextDb: CommunityDatabase) {
   if (!nextDb || !Array.isArray(nextDb.users)) return;
 
   const nextJson = JSON.stringify(nextDb);
   const changed = nextJson !== lastDbJson;
   lastDbJson = nextJson;
 
-  // Detect brand-new incoming messages for the signed-in user and auto-open their chat window
-  let updatedChatWindows = state.chatWindows;
-  const myId = state.currentUserId;
-
-  if (!isInitial && myId && Array.isArray(nextDb.messages)) {
-    for (const msg of nextDb.messages) {
-      if (
-        !knownMessageIds.has(msg.id) &&
-        msg.toId === myId &&
-        msg.fromId !== myId
-      ) {
-        const alreadyOpen = updatedChatWindows.some((w) => w.musicianId === msg.fromId);
-        updatedChatWindows = alreadyOpen
-          ? updatedChatWindows.map((w) =>
-              w.musicianId === msg.fromId ? { ...w, minimized: false } : w,
-            )
-          : [...updatedChatWindows.slice(-2), { musicianId: msg.fromId, minimized: false }];
-      }
-    }
-  }
-
-  if (Array.isArray(nextDb.messages)) {
-    knownMessageIds = new Set(nextDb.messages.map((m) => m.id));
-  }
-
-  if (changed || updatedChatWindows !== state.chatWindows || !state.hydrated) {
-    state = {
-      ...state,
-      db: nextDb,
-      chatWindows: updatedChatWindows,
-      hydrated: true,
-    };
-    if (typeof window !== "undefined" && updatedChatWindows !== state.chatWindows) {
-      window.localStorage.setItem(chatWindowsKey, JSON.stringify(updatedChatWindows));
-    }
+  if (changed || !state.hydrated) {
+    state = { ...state, db: nextDb, hydrated: true };
     emit();
   }
 }
@@ -108,7 +74,7 @@ async function pollCommunityDatabase() {
     const db = (await res.json()) as CommunityDatabase;
     // A slow poll must not undo a follow or preference the user just toggled.
     if (state.pendingKeys.length > 0) return;
-    applyIncomingDatabase(db, false);
+    applyIncomingDatabase(db);
   } catch {
     // ignore transient poll errors
   } finally {
@@ -171,7 +137,7 @@ function ensureHydrated() {
           hydrated: true,
         };
         window.localStorage.removeItem(legacySessionKey);
-        applyIncomingDatabase(db, true);
+        applyIncomingDatabase(db);
         startPolling();
       },
     )
@@ -281,7 +247,7 @@ export async function setSessionUser(userId: null) {
     window.localStorage.removeItem(chatWindowsKey);
     await fetch(apiUrl("/auth/session"), { method: "DELETE" });
     const res = await fetch(apiUrl("/community-data"), { cache: "no-store" });
-    if (res.ok) applyIncomingDatabase((await res.json()) as CommunityDatabase, true);
+    if (res.ok) applyIncomingDatabase((await res.json()) as CommunityDatabase);
   }
   emit();
 }
@@ -292,7 +258,7 @@ export function applyAuthenticatedUser(db: CommunityDatabase, user: DbUser) {
     currentUserId: user.id,
     hydrated: true,
   };
-  applyIncomingDatabase(db, true);
+  applyIncomingDatabase(db);
 }
 
 export async function mutateCommunity<T = { db: CommunityDatabase; user?: DbUser }>(
@@ -367,7 +333,6 @@ export async function mutateCommunity<T = { db: CommunityDatabase; user?: DbUser
       postId: typeof payload.postId === "string" ? payload.postId : undefined,
       createdAt: new Date().toISOString(),
     };
-    knownMessageIds.add(optimisticMsg.id);
     state = {
       ...state,
       db: {
@@ -407,7 +372,7 @@ export async function mutateCommunity<T = { db: CommunityDatabase; user?: DbUser
       return data;
     }
     if (data.db) {
-      applyIncomingDatabase(data.db, false);
+      applyIncomingDatabase(data.db);
     }
     return data;
   } catch (err) {
@@ -426,7 +391,62 @@ export async function mutateCommunity<T = { db: CommunityDatabase; user?: DbUser
   }
 }
 
-const UPLOAD_CHUNK_BYTES = 3 * 1024 * 1024;
+/** Under nginx's default 1 MB body limit on the API host. */
+const UPLOAD_PIECE_BYTES = 900 * 1024;
+/** Backend caps: 40 pieces of at most 4 MB, 60 MB in total. */
+const UPLOAD_MAX_PIECES = 40;
+const UPLOAD_MAX_BYTES = 60 * 1024 * 1024;
+
+export class UploadError extends Error {
+  constructor(
+    message: string,
+    readonly tooLarge = false,
+  ) {
+    super(message);
+  }
+}
+
+const PHOTO_MAX_EDGE = 2048;
+
+/** Re-encodes big photos as JPEG so phone camera shots upload quickly and fit the size limits. */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type) || file.size <= UPLOAD_PIECE_BYTES) return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  try {
+    const attempts: [number, number][] = [
+      [PHOTO_MAX_EDGE, 0.85],
+      [PHOTO_MAX_EDGE, 0.72],
+      [1600, 0.75],
+      [1280, 0.7],
+    ];
+    let best: Blob | null = null;
+    for (const [edge, quality] of attempts) {
+      const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (!blob) return file;
+      best = blob;
+      if (blob.size <= UPLOAD_PIECE_BYTES) break;
+    }
+    if (!best || best.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([best], name, { type: "image/jpeg", lastModified: Date.now() });
+  } finally {
+    bitmap.close();
+  }
+}
 
 type UploadReply = {
   url?: string;
@@ -441,7 +461,7 @@ function postUpload(formData: FormData, onSent?: (bytes: number) => void): Promi
     const xhr = new XMLHttpRequest();
     xhr.open("POST", apiUrl("/community-upload"));
     if (onSent) xhr.upload.onprogress = (event) => onSent(event.loaded);
-    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.onerror = () => reject(new UploadError("Upload failed"));
     xhr.onload = () => {
       let data: UploadReply = {};
       try {
@@ -449,7 +469,8 @@ function postUpload(formData: FormData, onSent?: (bytes: number) => void): Promi
       } catch {
         data = {};
       }
-      if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data.error || "Upload failed"));
+      if (xhr.status === 413) reject(new UploadError(data.error || "File is too large", true));
+      else if (xhr.status < 200 || xhr.status >= 300) reject(new UploadError(data.error || "Upload failed"));
       else resolve(data);
     };
     xhr.send(formData);
@@ -458,24 +479,27 @@ function postUpload(formData: FormData, onSent?: (bytes: number) => void): Promi
 
 /** `onProgress` receives 0..1 as bytes leave the browser. */
 export async function uploadAudioFile(
-  file: File,
+  original: File,
   onProgress?: (fraction: number) => void,
 ): Promise<{ url: string; name: string; kind?: "image" | "audio" | "video" }> {
+  const file = await shrinkPhoto(original);
+  if (file.size > UPLOAD_MAX_BYTES) throw new UploadError("File is too large (max 60 MB).", true);
   const report = (sent: number) => onProgress?.(file.size > 0 ? Math.min(1, sent / file.size) : 1);
-  if (file.size <= UPLOAD_CHUNK_BYTES) {
+  if (file.size <= UPLOAD_PIECE_BYTES) {
     const formData = new FormData();
     formData.append("file", file);
     const data = await postUpload(formData, onProgress ? (bytes) => report(Math.min(bytes, file.size)) : undefined);
-    if (!data.url) throw new Error(data.error || "Upload failed");
+    if (!data.url) throw new UploadError(data.error || "Upload failed");
     return { url: data.url, name: data.name || file.name, kind: data.kind };
   }
 
   const uploadId = crypto.randomUUID().replace(/-/g, "").slice(0, 24);
-  const chunkCount = Math.ceil(file.size / UPLOAD_CHUNK_BYTES);
+  const pieceBytes = Math.max(UPLOAD_PIECE_BYTES, Math.ceil(file.size / UPLOAD_MAX_PIECES));
+  const chunkCount = Math.ceil(file.size / pieceBytes);
   let saved: { url?: string; name?: string; kind?: "image" | "audio" | "video" } = {};
   for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-    const start = chunkIndex * UPLOAD_CHUNK_BYTES;
-    const piece = file.slice(start, Math.min(file.size, start + UPLOAD_CHUNK_BYTES), file.type);
+    const start = chunkIndex * pieceBytes;
+    const piece = file.slice(start, Math.min(file.size, start + pieceBytes), file.type);
     const formData = new FormData();
     formData.append("file", piece, file.name);
     formData.append("uploadId", uploadId);
@@ -488,10 +512,10 @@ export async function uploadAudioFile(
       onProgress ? (bytes) => report(start + Math.min(bytes, piece.size)) : undefined,
     );
     if (chunkIndex < chunkCount - 1 && typeof data.received !== "number") {
-      throw new Error("Upload failed");
+      throw new UploadError("Upload failed");
     }
     saved = data;
   }
-  if (!saved.url) throw new Error("Upload failed");
+  if (!saved.url) throw new UploadError("Upload failed");
   return { url: saved.url, name: saved.name || file.name, kind: saved.kind };
 }
