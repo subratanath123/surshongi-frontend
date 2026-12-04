@@ -21,6 +21,28 @@ export function formatRating(value: number, locale: string) {
   return localizeDigits(value.toFixed(1), locale);
 }
 
+/** Relative time once hydrated; a fixed Dhaka date during SSR so markup matches. */
+export function formatPostTime(iso: string, locale: string, hydrated: boolean) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  if (hydrated) {
+    const diffMin = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
+    if (diffMin < 1) return locale === "bn" ? "এইমাত্র" : "Just now";
+    if (diffMin < 60) {
+      return locale === "bn" ? `${formatNumber(diffMin, locale)} মিনিট আগে` : `${diffMin}m ago`;
+    }
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) {
+      return locale === "bn" ? `${formatNumber(diffHr, locale)} ঘণ্টা আগে` : `${diffHr}h ago`;
+    }
+  }
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "Asia/Dhaka",
+  }).format(date);
+}
+
 export function formatClock(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
   const minutes = Math.floor(seconds / 60);

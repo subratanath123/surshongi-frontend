@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Copy,
   Globe,
-  Heart,
   Loader2,
   Lock,
   MessageCircle,
@@ -30,12 +29,13 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { MediaAttachmentPreview } from "@/components/media/media-attachment-preview";
-import { RichText, RichTextField } from "@/components/media/rich-text";
 import { StarRating } from "@/components/media/star-rating";
 import { YoutubePlayer } from "@/components/media/youtube-player";
 import { PaymentCheck } from "@/components/orders/payment-check";
 import { CoverPicker } from "@/components/profile/cover-picker";
+import { MEMBER_POST_CATEGORIES, POST_CATEGORIES } from "@/components/posts/post-form";
 import { ProfileLinks } from "@/components/profile/profile-links";
+import { ProfilePosts } from "@/components/profile/profile-posts";
 import { ShareProfile } from "@/components/profile/share-profile";
 import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { SelfieVerify } from "@/components/profile/selfie-verify";
@@ -56,7 +56,7 @@ import {
   useFollowBusy,
 } from "@/lib/community-store";
 import { formatCount, formatNumber, formatRating } from "@/lib/format";
-import type { MediaAttachmentKind, PostCategory } from "@/lib/db-types";
+import type { MediaAttachmentKind } from "@/lib/db-types";
 import { youtubeIdFromUrl } from "@/lib/youtube";
 
 export function ProfileScreen({ musicianId }: { musicianId: string }) {
@@ -124,15 +124,6 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
   const [draftPhone, setDraftPhone] = useState("");
   const [draftBkash, setDraftBkash] = useState("");
   const [savingContacts, setSavingContacts] = useState(false);
-
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [postActionError, setPostActionError] = useState("");
-  const [editPostCategory, setEditPostCategory] = useState<PostCategory>("offering");
-  const [editPostListing, setEditPostListing] = useState<"sell" | "buy">("sell");
-  const [editPostTitle, setEditPostTitle] = useState("");
-  const [editPostText, setEditPostText] = useState("");
-  const [editPostPrice, setEditPostPrice] = useState("");
-  const [savingPostEdit, setSavingPostEdit] = useState(false);
 
   const [reviewingOrderId, setReviewingOrderId] = useState<string | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
@@ -1025,230 +1016,12 @@ export function ProfileScreen({ musicianId }: { musicianId: string }) {
             <h2 id="musician-posts-heading" className="font-display text-2xl">
               {t("recentPostsTitle")}
             </h2>
-            <div className="mt-3 space-y-3">
-              {musicianPosts.map((post) => {
-                const loved = activeUserId ? post.lovedBy.includes(activeUserId) : false;
-                const isEditingThis = canManage && editingPostId === post.id;
-                return (
-                  <div
-                    key={post.id}
-                    className="rounded-xl border border-border bg-card p-5"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs text-primary">
-                      <span>
-                        {post.category === "gear"
-                          ? `${home("categories.gear")} · ${home(post.listing === "buy" ? "listingBuy" : "listingSell")}`
-                          : home(`categories.${post.category}`)}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {post.priceBdt ? <span>৳{formatNumber(post.priceBdt, locale)}</span> : null}
-                        {canManage ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isEditingThis) {
-                                setEditingPostId(null);
-                              } else {
-                                setEditPostCategory(post.category);
-                                setEditPostListing(post.listing === "buy" ? "buy" : "sell");
-                                setEditPostTitle(post.title);
-                                setEditPostText(post.text);
-                                setEditPostPrice(post.priceBdt ? String(post.priceBdt) : "");
-                                setEditingPostId(post.id);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-border bg-white px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary"
-                          >
-                            <Pencil className="size-3" />
-                            <span>{locale === "bn" ? "সম্পাদনা" : "Edit"}</span>
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {isEditingThis ? (
-                      <form
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          if (!editPostTitle.trim() || !editPostText.trim()) return;
-                          const priceNum = Number(editPostPrice.replace(/[^\d]/g, ""));
-                          setSavingPostEdit(true);
-                          try {
-                            await mutateCommunity({
-                              action: "updatePost",
-                              postId: post.id,
-                              category: editPostCategory,
-                              listing: editPostCategory === "gear" ? editPostListing : undefined,
-                              imageUrl: editPostCategory === "gear" && editPostListing === "sell" ? post.imageUrl : undefined,
-                              roleTag: editPostCategory === "gear" ? "" : post.roleTag,
-                              title: editPostTitle.trim(),
-                              text: editPostText.trim(),
-                              priceBdt: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : undefined,
-                              youtubeId: post.youtubeId,
-                              audioSrc: post.audioSrc,
-                            });
-                            setEditingPostId(null);
-                          } finally {
-                            setSavingPostEdit(false);
-                          }
-                        }}
-                        className="mt-3 space-y-2.5 rounded-lg border border-primary/40 bg-secondary p-3.5"
-                      >
-                        <div className="flex flex-wrap gap-1.5">
-                          {(accountKindOf(profile) === "member" ? (["collab", "gear"] as PostCategory[]) : (["offering", "collab", "work", "gear"] as PostCategory[])).map((cat) => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => setEditPostCategory(cat)}
-                              className={
-                                editPostCategory === cat
-                                  ? "rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"
-                                  : "rounded-full bg-card px-3 py-1 text-xs text-muted-foreground"
-                              }
-                            >
-                              {home(`categories.${cat}`)}
-                            </button>
-                          ))}
-                        </div>
-                        {editPostCategory === "gear" ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {(["sell", "buy"] as const).map((choice) => (
-                              <button
-                                key={choice}
-                                type="button"
-                                onClick={() => setEditPostListing(choice)}
-                                className={
-                                  editPostListing === choice
-                                    ? "rounded-full bg-[#0B184D] px-3 py-1 text-xs font-semibold text-white"
-                                    : "rounded-full bg-card px-3 py-1 text-xs text-muted-foreground"
-                                }
-                              >
-                                {home(choice === "sell" ? "listingSell" : "listingBuy")}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="grid gap-2 sm:grid-cols-[1fr_140px]">
-                          <input
-                            required
-                            value={editPostTitle}
-                            onChange={(e) => setEditPostTitle(e.target.value)}
-                            className="h-9 rounded-xl border border-border bg-white px-3 text-sm outline-none"
-                          />
-                          <input
-                            value={editPostPrice}
-                            onChange={(e) => setEditPostPrice(e.target.value)}
-                            inputMode="numeric"
-                            placeholder="৳ BDT"
-                            className="h-9 rounded-xl border border-border bg-white px-3 text-sm outline-none"
-                          />
-                        </div>
-                        <RichTextField
-                          required
-                          rows={3}
-                          value={editPostText}
-                          onChange={setEditPostText}
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void (async () => {
-                                setPostActionError("");
-                                try {
-                                  const result = await mutateCommunity<{ error?: string; db?: unknown }>({
-                                    action: "deletePost",
-                                    postId: post.id,
-                                  });
-                                  if (result.error || !result.db) {
-                                    setPostActionError(
-                                      result.error ||
-                                        (locale === "bn" ? "পোস্ট মোছা যায়নি।" : "Could not delete this post."),
-                                    );
-                                    return;
-                                  }
-                                  setEditingPostId(null);
-                                } catch (ex) {
-                                  setPostActionError(
-                                    ex instanceof Error
-                                      ? ex.message
-                                      : locale === "bn"
-                                        ? "পোস্ট মোছা যায়নি।"
-                                        : "Could not delete this post.",
-                                  );
-                                }
-                              })();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="size-3.5" />
-                            <span>{locale === "bn" ? "পোস্ট মুছো" : "Delete"}</span>
-                          </button>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setEditingPostId(null)}
-                            >
-                              {home("cancel")}
-                            </Button>
-                            <Button type="submit" size="sm" disabled={savingPostEdit}>
-                              {savingPostEdit
-                                ? "…"
-                                : locale === "bn"
-                                  ? "সেভ করো"
-                                  : "Save Changes"}
-                            </Button>
-                          </div>
-                        </div>
-                        {postActionError && isEditingThis ? (
-                          <p className="text-xs text-destructive">{postActionError}</p>
-                        ) : null}
-                      </form>
-                    ) : (
-                      <>
-                        {post.imageUrl ? (
-                          <img src={post.imageUrl} alt="" className="mt-3 max-h-72 w-full rounded-lg object-cover" />
-                        ) : null}
-                        <h3 className="mt-1 font-semibold">
-                          {pick(locale, post.titleBn, post.title)}
-                        </h3>
-                        <RichText
-                          text={pick(locale, post.textBn, post.text)}
-                          className="mt-1 space-y-1 text-sm text-muted-foreground"
-                        />
-                      </>
-                    )}
-
-                    <div className="mt-3 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!activeUserId) {
-                            router.push("/register");
-                            return;
-                          }
-                          void mutateCommunity({
-                            action: "toggleLove",
-                            postId: post.id,
-                            userId: activeUserId,
-                          });
-                        }}
-                        className={
-                          loved
-                            ? "inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"
-                            : "inline-flex items-center gap-1 rounded-full border border-border bg-white px-3 py-1 text-xs text-muted-foreground"
-                        }
-                      >
-                        <Heart className="size-3.5" fill={loved ? "currentColor" : "none"} />
-                        {formatNumber(post.loves, locale)}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <ProfilePosts
+              posts={musicianPosts}
+              canManage={canManage}
+              categories={accountKindOf(profile) === "member" ? MEMBER_POST_CATEGORIES : POST_CATEGORIES}
+              activeUserId={activeUserId}
+            />
           </section>
         ) : null}
 

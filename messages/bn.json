@@ -593,7 +593,17 @@
     "studioSubheading": "তোমার পরের গানের জন্য কণ্ঠ, প্রযোজক ও ইঞ্জিনিয়ার",
     "tileAvailable": "{count, number} জন শিল্পী আছেন",
     "tileBrowse": "প্রথম শিল্পী হও",
-    "moreCount": "আরও {count, number}টি"
+    "moreCount": "আরও {count, number}টি",
+    "editPostTitle": "পোস্ট সম্পাদনা",
+    "saveChanges": "পরিবর্তন সেভ করো",
+    "deletePost": "পোস্ট মুছো",
+    "deletePostConfirm": "পোস্টটা মুছে দেবে? এটা আর ফেরানো যাবে না।",
+    "deletePostFailed": "পোস্ট মোছা যায়নি।",
+    "savePostFailed": "পোস্ট সেভ করা গেল না। আবার চেষ্টা করো।",
+    "editPost": "সম্পাদনা",
+    "mediaVideo": "ভিডিও",
+    "mediaAudio": "অডিও",
+    "mediaPhoto": "ছবি"
   },
   "Activity": {
     "title": "কার্যকলাপ ড্যাশবোর্ড",

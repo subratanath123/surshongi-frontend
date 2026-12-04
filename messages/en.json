@@ -593,7 +593,17 @@
     "studioSubheading": "Singers, producers and engineers for your next track",
     "tileAvailable": "{count, plural, one {# artist} other {# artists}} available",
     "tileBrowse": "Be the first to list",
-    "moreCount": "{count, number} more"
+    "moreCount": "{count, number} more",
+    "editPostTitle": "Edit post",
+    "saveChanges": "Save changes",
+    "deletePost": "Delete post",
+    "deletePostConfirm": "Delete this post? This cannot be undone.",
+    "deletePostFailed": "Could not delete this post.",
+    "savePostFailed": "Could not save this post. Please try again.",
+    "editPost": "Edit",
+    "mediaVideo": "Video",
+    "mediaAudio": "Audio",
+    "mediaPhoto": "Photo"
   },
   "Activity": {
     "title": "Activity dashboard",

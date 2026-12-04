@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -9,7 +9,6 @@ import {
   Loader2,
   MessageCircle,
   Pencil,
-  Trash2,
   UserCheck,
   UserPlus,
   UserRound,
@@ -19,14 +18,21 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { NearbyEvents } from "@/components/events/nearby-events";
 import { AudioPlayer } from "@/components/media/audio-player";
-import { MediaDrop } from "@/components/media/media-drop";
-import { RichText, RichTextField } from "@/components/media/rich-text";
+import {
+  EMPTY_DRAFT,
+  MEMBER_POST_CATEGORIES,
+  POST_CATEGORIES,
+  PostEditForm,
+  PostForm,
+  postPayload,
+  type PostDraft,
+} from "@/components/posts/post-form";
+import { RichText } from "@/components/media/rich-text";
 import { StarRating } from "@/components/media/star-rating";
 import { YoutubePlayer } from "@/components/media/youtube-player";
 import { DefaultCoverArt } from "@/components/profile/default-cover-art";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { SearchResultsList } from "@/components/search/search-results-list";
-import { Button } from "@/components/ui/button";
 import { pick, type Musician, type Role } from "@/data/catalog";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -38,13 +44,12 @@ import {
   usePrefsBusy,
 } from "@/lib/community-store";
 import type { CommunityPost, DbUser, PostCategory } from "@/lib/db-types";
-import { formatCount, formatNumber, formatRating } from "@/lib/format";
+import { formatCount, formatNumber, formatPostTime, formatRating } from "@/lib/format";
 import { apiUrl } from "@/lib/api-base";
 import { useActingAs } from "@/lib/acting-as";
 import { accountKindOf, roleLabelKey } from "@/lib/account-kind";
 import { hireSkills } from "@/lib/hire-skills";
 import type { SemanticMusicianHit } from "@/lib/search-types";
-import { youtubeIdFromUrl } from "@/lib/youtube";
 
 const filters = ["all", "following", "musicians", "vocal", "guitar", "percussion", "folk"] as const;
 type Filter = (typeof filters)[number];
@@ -314,29 +319,6 @@ type FeedCard = {
   author: DbUser;
   preferred: boolean;
 };
-const categories: PostCategory[] = ["offering", "collab", "work", "gear"];
-const memberCategories: PostCategory[] = ["collab", "gear"];
-
-function formatPostTime(iso: string, locale: string, hydrated: boolean) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  if (hydrated) {
-    const diffMin = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
-    if (diffMin < 1) return locale === "bn" ? "এইমাত্র" : "Just now";
-    if (diffMin < 60) {
-      return locale === "bn" ? `${formatNumber(diffMin, locale)} মিনিট আগে` : `${diffMin}m ago`;
-    }
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) {
-      return locale === "bn" ? `${formatNumber(diffHr, locale)} ঘণ্টা আগে` : `${diffHr}h ago`;
-    }
-  }
-  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "Asia/Dhaka",
-  }).format(date);
-}
 
 export function HomeFeed() {
   const t = useTranslations("Home");
@@ -368,16 +350,6 @@ export function HomeFeed() {
     return () => window.removeEventListener("hashchange", openFromHash);
   }, []);
   const [postCategory, setPostCategory] = useState<PostCategory>("offering");
-  const [postListing, setPostListing] = useState<"sell" | "buy">("sell");
-  const [postImage, setPostImage] = useState("");
-  const [postRole, setPostRole] = useState<Role>(currentUser?.roles[0] ?? "guitarist");
-  const [postTitle, setPostTitle] = useState("");
-  const [postText, setPostText] = useState("");
-  const [postPrice, setPostPrice] = useState("");
-  const [postYoutube, setPostYoutube] = useState("");
-  const [postAudio, setPostAudio] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [composerError, setComposerError] = useState("");
   const [feedCards, setFeedCards] = useState<FeedCard[]>([]);
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedHasMore, setFeedHasMore] = useState(false);
@@ -661,45 +633,19 @@ export function HomeFeed() {
     return () => window.removeEventListener("hashchange", scrollToHash);
   }, []);
 
-  async function handleCreatePost(event: FormEvent) {
-    event.preventDefault();
+  async function handleCreatePost(draft: PostDraft) {
     const authorId = currentUser?.id;
     if (!authorId) {
       router.push("/register");
       return;
     }
-    if (!postTitle.trim() || !postText.trim()) {
-      setComposerError(t("postRequired"));
-      return;
-    }
-    const ytId = youtubeIdFromUrl(postYoutube);
-    if (postYoutube.trim() && !ytId) {
-      setComposerError(t("badYoutube"));
-      return;
-    }
-    const priceNum = Number(postPrice.replace(/[^\d]/g, ""));
-    setComposerError("");
-    await mutateCommunity({
+    const result = await mutateCommunity<{ error?: string }>({
       action: "createPost",
       musicianId: authorId,
-      category: postCategory,
       actAs: actingAs || undefined,
-      listing: postCategory === "gear" ? postListing : undefined,
-      imageUrl: postCategory === "gear" && postListing === "sell" && postImage ? postImage : undefined,
-      title: postTitle.trim(),
-      text: postText.trim(),
-      roleTag: postCategory === "gear" ? "" : postRole,
-      priceBdt: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : undefined,
-      youtubeId: ytId || undefined,
-      audioSrc: postCategory === "gear" ? undefined : postAudio.trim() || undefined,
+      ...postPayload(draft),
     });
-    setPostTitle("");
-    setPostText("");
-    setPostPrice("");
-    setPostYoutube("");
-    setPostAudio("");
-    setPostImage("");
-    setPostListing("sell");
+    if (result.error) return result.error;
     setComposerOpen(false);
     setFeedReload((value) => value + 1);
   }
@@ -990,183 +936,48 @@ export function HomeFeed() {
                   className="scroll-mt-24 overflow-anchor-none rounded-xl border border-border bg-white p-4 shadow-sm"
                 >
                   {composerOpen ? (
-                    <form onSubmit={(e) => void handleCreatePost(e)}>
-                      <div className="flex items-center gap-3">
-                        <UserAvatar
-                          src={currentUser?.avatarUrl}
-                          name={currentUser?.name ?? "S"}
-                          verified={currentUser?.selfieVerified}
-                          className="size-10 shrink-0"
-                          textClassName="text-sm"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-[#0B184D]">{t("composerTitle")}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {currentUser ? currentUser.name : t("composerHint")}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setComposerOpen(false)}
-                          className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                          aria-label={t("cancel")}
-                        >
-                          <X className="size-4" />
-                        </button>
-                      </div>
-
-                      <div className={`mt-4 grid gap-2 ${lookingOnly ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`} role="group" aria-label={t("composerTitle")}>
-                        {(lookingOnly ? memberCategories : categories).map((cat) => (
-                          <button
-                            key={cat}
-                            type="button"
-                            aria-pressed={postCategory === cat}
-                            onClick={() => setPostCategory(cat)}
-                            className={
-                              postCategory === cat
-                                ? "rounded-lg bg-primary px-2 py-2 text-xs font-semibold text-white"
-                                : "rounded-lg border border-border bg-white px-2 py-2 text-xs font-medium text-[#0B184D] hover:border-[#0D8BFF]"
-                            }
-                          >
-                            {t(`categories.${cat}`)}
-                          </button>
-                        ))}
-                      </div>
-                      {postCategory === "gear" ? (
-                        <div className="mt-3">
-                          <div className="flex flex-wrap gap-2">
-                            {(["sell", "buy"] as const).map((choice) => (
-                              <button
-                                key={choice}
-                                type="button"
-                                aria-pressed={postListing === choice}
-                                onClick={() => {
-                                  setPostListing(choice);
-                                  if (choice === "buy") setPostImage("");
-                                }}
-                                className={
-                                  postListing === choice
-                                    ? "rounded-full bg-[#0B184D] px-3 py-1 text-xs font-semibold text-white"
-                                    : "rounded-full border border-border bg-white px-3 py-1 text-xs text-[#0B184D]"
-                                }
-                              >
-                                {t(choice === "sell" ? "listingSell" : "listingBuy")}
-                              </button>
-                            ))}
-                          </div>
-                          <p className="mt-2 text-xs text-muted-foreground">{t("gearHint")}</p>
-                          {postListing === "sell" ? (
-                          <div className="mt-3">
-                            <MediaDrop kind="image" value={postImage} onChange={setPostImage} onBusy={setUploading} label={t("gearPhoto")} />
-                          </div>
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      {postCategory === "gear" ? null : (
-                      <fieldset className="mt-4">
-                        <legend className="text-xs font-semibold text-[#0B184D]">{t("fieldRole")}</legend>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {roles.map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              aria-pressed={postRole === r}
-                              onClick={() => setPostRole(r)}
-                              className={
-                                postRole === r
-                                  ? "rounded-full bg-[#222325] px-3 py-1 text-xs font-semibold text-white"
-                                  : "rounded-full border border-border bg-white px-3 py-1 text-xs text-[#404145] hover:border-[#222325]"
-                              }
-                            >
-                              {t(`roles.${r}`)}
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                      )}
-
-                      <label className="mt-4 block">
-                        <span className="text-xs font-semibold text-[#0B184D]">{t("fieldTitle")}</span>
-                        <input
-                          value={postTitle}
-                          onChange={(e) => setPostTitle(e.target.value)}
-                          placeholder={t("postTitlePlaceholder")}
-                          className="mt-1.5 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-[#0B184D] outline-none placeholder:text-[#95979d] focus-visible:border-[#0D8BFF] focus-visible:ring-2 focus-visible:ring-[#0D8BFF]/30"
-                        />
-                      </label>
-
-                      <div className="mt-3">
-                        <span className="text-xs font-semibold text-[#0B184D]">{t("fieldBody")}</span>
-                        <RichTextField
-                          value={postText}
-                          onChange={setPostText}
-                          placeholder={t("postBodyPlaceholder")}
-                          rows={5}
-                        />
-                      </div>
-
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <label className="block">
-                          <span className="text-xs font-semibold text-[#0B184D]">
-                            {postCategory === "gear" && postListing === "buy" ? t("listingBuy") : t("fieldPrice")} <span className="font-normal text-muted-foreground">({t("optional")})</span>
-                          </span>
-                          <span className="mt-1.5 flex h-11 items-center rounded-lg border border-border bg-white focus-within:border-[#0D8BFF] focus-within:ring-2 focus-within:ring-[#0D8BFF]/30">
-                            <span className="pl-3 text-sm text-muted-foreground">৳</span>
-                            <input
-                              value={postPrice}
-                              onChange={(e) => setPostPrice(e.target.value.replace(/[^\d]/g, ""))}
-                              placeholder="3000"
-                              inputMode="numeric"
-                              className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm outline-none"
-                            />
-                          </span>
-                        </label>
-                        <label className="block">
-                          <span className="text-xs font-semibold text-[#0B184D]">
-                            {t("fieldYoutube")} <span className="font-normal text-muted-foreground">({t("optional")})</span>
-                            {postCategory === "gear" ? <span className="mt-0.5 block font-normal text-muted-foreground">{t("gearVideo")}</span> : null}
-                          </span>
-                          <input
-                            value={postYoutube}
-                            onChange={(e) => setPostYoutube(e.target.value)}
-                            placeholder="https://youtube.com/watch?v="
-                            className="mt-1.5 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none placeholder:text-[#95979d] focus-visible:border-[#0D8BFF] focus-visible:ring-2 focus-visible:ring-[#0D8BFF]/30"
+                    <PostForm
+                      key={postCategory}
+                      initial={{ ...EMPTY_DRAFT, category: postCategory, role: currentUser?.roles[0] ?? "guitarist" }}
+                      categories={lookingOnly ? MEMBER_POST_CATEGORIES : POST_CATEGORIES}
+                      submitLabel={t("publishPost")}
+                      onSubmit={handleCreatePost}
+                      onCancel={() => setComposerOpen(false)}
+                      header={
+                        <div className="flex items-center gap-3">
+                          <UserAvatar
+                            src={currentUser?.avatarUrl}
+                            name={currentUser?.name ?? "S"}
+                            verified={currentUser?.selfieVerified}
+                            className="size-10 shrink-0"
+                            textClassName="text-sm"
                           />
-                        </label>
-                      </div>
-
-                      {postCategory === "gear" ? null : (
-                      <div className="mt-3">
-                        <p className="text-xs font-semibold text-[#0B184D]">
-                          {t("fieldAudio")} <span className="font-normal text-muted-foreground">({t("optional")})</span>
-                        </p>
-                        <div className="mt-1.5">
-                          <MediaDrop kind="audio" value={postAudio} onChange={setPostAudio} onBusy={setUploading} label={t("uploadAudio")} />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-[#0B184D]">{t("composerTitle")}</p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {currentUser ? currentUser.name : t("composerHint")}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setComposerOpen(false)}
+                            className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            aria-label={t("cancel")}
+                          >
+                            <X className="size-4" />
+                          </button>
                         </div>
-                      </div>
-                      )}
-
-                      {!currentUser ? (
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          <Link href="/register" className="font-semibold text-primary underline">
-                            {t("register")}
-                          </Link>
-                        </p>
-                      ) : null}
-                      {composerError ? (
-                        <p className="mt-2 text-xs text-destructive">{composerError}</p>
-                      ) : null}
-                      <div className="mt-4 flex justify-end gap-2 border-t border-border pt-3">
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setComposerOpen(false)}>
-                          {t("cancel")}
-                        </Button>
-                        <Button type="submit" size="sm" disabled={uploading}>
-                          {uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                          {t("publishPost")}
-                        </Button>
-                      </div>
-                    </form>
+                      }
+                      notice={
+                        !currentUser ? (
+                          <p className="mt-3 text-xs text-muted-foreground">
+                            <Link href="/register" className="font-semibold text-primary underline">
+                              {t("register")}
+                            </Link>
+                          </p>
+                        ) : null
+                      }
+                    />
                   ) : (
                     <button
                       type="button"
@@ -1290,20 +1101,6 @@ function PostCard({
   const followBusy = useFollowBusy(author.id);
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [editCategory, setEditCategory] = useState<PostCategory>(post.category);
-  const [editListing, setEditListing] = useState<"sell" | "buy">(post.listing === "buy" ? "buy" : "sell");
-  const [editRole, setEditRole] = useState<Role>(post.roleTag);
-  const [editTitle, setEditTitle] = useState(post.title);
-  const [editText, setEditText] = useState(post.text);
-  const [editPrice, setEditPrice] = useState(post.priceBdt ? String(post.priceBdt) : "");
-  const [editYoutube, setEditYoutube] = useState(
-    post.youtubeId ? `https://www.youtube.com/watch?v=${post.youtubeId}` : "",
-  );
-  const [editAudio, setEditAudio] = useState(post.audioSrc ?? "");
-  const [editImage, setEditImage] = useState(post.imageUrl ?? "");
-  const [uploadingEditAudio, setUploadingEditAudio] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState("");
 
   const authorName = pick(locale, author.nameBn, author.name);
   const roleLabel = post.category === "gear" || !post.roleTag ? "" : t(`roles.${post.roleTag}`);
@@ -1313,57 +1110,7 @@ function PostCard({
   const actingAs = useActingAs();
   const isOwnPost = author.id === activeUserId || post.postedBy === activeUserId || actingAs === post.musicianId;
 
-  function openEditor() {
-    setEditCategory(post.category);
-    setEditListing(post.listing === "buy" ? "buy" : "sell");
-    setEditRole(post.roleTag);
-    setEditTitle(post.title);
-    setEditText(post.text);
-    setEditPrice(post.priceBdt ? String(post.priceBdt) : "");
-    setEditYoutube(post.youtubeId ? `https://www.youtube.com/watch?v=${post.youtubeId}` : "");
-    setEditAudio(post.audioSrc ?? "");
-    setEditImage(post.imageUrl ?? "");
-    setEditError("");
-    setEditing(true);
-  }
-
-  async function handleSaveEdit(event: FormEvent) {
-    event.preventDefault();
-    if (!editTitle.trim() || !editText.trim()) {
-      setEditError(t("postRequired"));
-      return;
-    }
-    const ytId = youtubeIdFromUrl(editYoutube);
-    if (editYoutube.trim() && !ytId) {
-      setEditError(t("badYoutube"));
-      return;
-    }
-    const priceNum = Number(editPrice.replace(/[^\d]/g, ""));
-    setSavingEdit(true);
-    setEditError("");
-    try {
-      const res = await mutateCommunity<{ error?: string }>({
-        action: "updatePost",
-        postId: post.id,
-        category: editCategory,
-        listing: editCategory === "gear" ? editListing : undefined,
-        imageUrl: editCategory === "gear" && editListing === "sell" ? editImage || undefined : undefined,
-        roleTag: editCategory === "gear" ? "" : editRole,
-        title: editTitle.trim(),
-        text: editText.trim(),
-        priceBdt: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : undefined,
-        youtubeId: ytId || undefined,
-        audioSrc: editCategory === "gear" ? undefined : editAudio.trim() || undefined,
-      });
-      if (res.error) {
-        setEditError(res.error);
-        return;
-      }
-      setEditing(false);
-    } finally {
-      setSavingEdit(false);
-    }
-  }
+  const openEditor = () => setEditing(true);
 
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-card shadow-md">
@@ -1461,158 +1208,12 @@ function PostCard({
 
       {/* Inline Post Editor (for Post Author) */}
       {isOwnPost && editing ? (
-        <form
-          onSubmit={(e) => void handleSaveEdit(e)}
-          className="mx-4 mt-3 mb-3 space-y-2.5 rounded-lg border border-primary/40 bg-secondary p-4"
-        >
-          <div className="flex flex-wrap gap-1.5">
-            {(accountKindOf(author) === "member" ? memberCategories : categories).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setEditCategory(cat)}
-                className={
-                  editCategory === cat
-                    ? "rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"
-                    : "rounded-full bg-card px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
-                }
-              >
-                {t(`categories.${cat}`)}
-              </button>
-            ))}
-            {editCategory === "gear" ? null : (
-            <>
-            <span className="mx-1 self-center text-xs text-muted-foreground">·</span>
-            {roles.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setEditRole(r)}
-                className={
-                  editRole === r
-                    ? "rounded-full border border-primary bg-card px-3 py-1 text-xs font-semibold text-primary"
-                    : "rounded-full bg-card px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
-                }
-              >
-                {t(`roles.${r}`)}
-              </button>
-            ))}
-            </>
-            )}
-          </div>
-          {editCategory === "gear" ? (
-            <>
-            <div className="flex flex-wrap gap-1.5">
-              {(["sell", "buy"] as const).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  onClick={() => {
-                    setEditListing(choice);
-                    if (choice === "buy") setEditImage("");
-                  }}
-                  className={
-                    editListing === choice
-                      ? "rounded-full bg-[#0B184D] px-3 py-1 text-xs font-semibold text-white"
-                      : "rounded-full bg-card px-3 py-1 text-xs text-muted-foreground"
-                  }
-                >
-                  {t(choice === "sell" ? "listingSell" : "listingBuy")}
-                </button>
-              ))}
-            </div>
-            {editListing === "sell" ? (
-              <MediaDrop kind="image" value={editImage} onChange={setEditImage} onBusy={setUploadingEditAudio} label={t("gearPhoto")} />
-            ) : null}
-            </>
-          ) : null}
-
-          <div className="grid gap-2.5 sm:grid-cols-[1fr_150px]">
-            <input
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              placeholder={t("postTitlePlaceholder")}
-              className="h-9 rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
-            <input
-              value={editPrice}
-              onChange={(e) => setEditPrice(e.target.value)}
-              placeholder={t("postPricePlaceholder")}
-              inputMode="numeric"
-              className="h-9 rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
-          </div>
-
-          <RichTextField
-            value={editText}
-            onChange={setEditText}
-            rows={4}
-            placeholder={t("postBodyPlaceholder")}
-          />
-
-          <div className={`grid gap-2.5 ${editCategory === "gear" ? "" : "sm:grid-cols-2"}`}>
-            <input
-              value={editYoutube}
-              onChange={(e) => setEditYoutube(e.target.value)}
-              placeholder={t("postYoutubePlaceholder")}
-              className="h-9 rounded-xl border border-border bg-card px-3 text-xs"
-            />
-            {editCategory === "gear" ? null : (
-            <MediaDrop kind="audio" value={editAudio} onChange={setEditAudio} onBusy={setUploadingEditAudio} label={t("uploadAudio")} />
-            )}
-          </div>
-
-          {editError ? <p className="text-xs text-destructive">{editError}</p> : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                void (async () => {
-                  setEditError("");
-                  try {
-                    const result = await mutateCommunity<{ error?: string; db?: unknown }>({
-                      action: "deletePost",
-                      postId: post.id,
-                    });
-                    if (result.error || !result.db) {
-                      setEditError(
-                        result.error || (locale === "bn" ? "পোস্ট মোছা যায়নি।" : "Could not delete this post."),
-                      );
-                      return;
-                    }
-                    setEditing(false);
-                  } catch (ex) {
-                    setEditError(
-                      ex instanceof Error
-                        ? ex.message
-                        : locale === "bn"
-                          ? "পোস্ট মোছা যায়নি।"
-                          : "Could not delete this post.",
-                    );
-                  }
-                })();
-              }}
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="size-3.5" />
-              <span>{locale === "bn" ? "পোস্ট মুছো" : "Delete Post"}</span>
-            </button>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setEditing(false)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button type="submit" size="sm" disabled={savingEdit || uploadingEditAudio}>
-                {savingEdit ? "…" : locale === "bn" ? "পরিবর্তন সেভ করো" : "Save Changes"}
-              </Button>
-            </div>
-          </div>
-        </form>
+        <PostEditForm
+          post={post}
+          categories={accountKindOf(author) === "member" ? MEMBER_POST_CATEGORIES : POST_CATEGORIES}
+          onDone={() => setEditing(false)}
+          className="mx-4 mt-3 mb-3 rounded-lg border border-primary/40 bg-secondary p-4"
+        />
       ) : (
         /* Post Title & Body */
         <div className="px-4 pt-3 pb-3">
